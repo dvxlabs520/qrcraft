@@ -1,0 +1,5 @@
+tags:
+  # Pixel comparisons (goldens and the differential test against qr_flutter).
+  # They depend on the platform and on the Flutter version, so CI runs them
+  # only on macOS with the pinned Flutter version.
+  golden:

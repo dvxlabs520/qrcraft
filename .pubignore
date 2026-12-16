@@ -1,0 +1,9 @@
+# Files that are not part of the package published on pub.dev.
+# doc/gallery/ (README images) IS published: do not exclude it.
+.github/
+test/
+tool/
+build/
+dart_test.yaml
+example/build/
+example/tool/

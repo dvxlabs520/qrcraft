@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Measures how long it takes to make and to paint QR codes, with qrcraft and
-# with the original package (qr_flutter 4.1.0, the `upstream-base` branch), by
+# with the original package (qr_flutter 4.1.0, commit d5e7206 of this history), by
 # running the same code (tool/benchmark_test.dart.template) on both.
 #
 # Usage: tool/benchmark.sh [rounds]     (default: 3 rounds each)
@@ -11,7 +11,8 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-base_ref="${BASE_REF:-upstream-base}"
+# The original package: qr_flutter 4.1.0, commit d5e7206 of this history.
+base_ref="${BASE_REF:-d5e7206396105d643113618290bbcc755d05f492}"
 rounds="${1:-3}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
