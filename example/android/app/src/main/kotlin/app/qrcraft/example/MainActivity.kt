@@ -1,4 +1,4 @@
-package app.yakka.example
+package app.qrcraft.example
 
 import io.flutter.embedding.android.FlutterActivity
 
