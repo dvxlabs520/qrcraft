@@ -3,6 +3,15 @@ description: >
   A maintained, drop-in compatible successor of qr_flutter for rendering QR
   codes in Flutter via a widget or custom painter.
 version: 1.0.0
+homepage: https://github.com/dvxlabs520/qrcraft
+repository: https://github.com/dvxlabs520/qrcraft
+issue_tracker: https://github.com/dvxlabs520/qrcraft/issues
+topics:
+  - qr
+  - qrcode
+  - qr-code
+  - widget
+  - barcode
 publish_to: none
 
 environment:

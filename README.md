@@ -21,29 +21,18 @@ these images and reads them back at full size and preview size.
 
 Requires Flutter 3.47 or newer and Dart `^3.13.0`. qrcraft uses `qr` 4.x.
 
-<!-- Replace the local installation options with the pub.dev dependency at release. -->
-This package is not published on pub.dev. If your app and the qrcraft
-checkout are sibling directories, add this to your app's `pubspec.yaml`:
+Add qrcraft to your app:
+
+```sh
+flutter pub add qrcraft
+```
+
+Or add it to your `pubspec.yaml` by hand and run `flutter pub get`:
 
 ```yaml
 dependencies:
-  qrcraft:
-    path: ../qrcraft
+  qrcraft: ^1.0.0
 ```
-
-Alternatively, use a local Git checkout. Replace the example path with the
-absolute path to your qrcraft repository. Set `ref` to a commit for a
-reproducible build.
-
-```yaml
-dependencies:
-  qrcraft:
-    git:
-      url: file:///absolute/path/to/qrcraft
-      ref: main
-```
-
-Run `flutter pub get` in your app.
 
 ## Migrating from qr_flutter
 
@@ -344,6 +333,37 @@ Future<Uint8List?> paintCode() {
 `textDirection` when exporting with directional insets (default: LTR).
 The view, painter and exporter also offer `toImageData` and `toImage`.
 Dispose the returned `ui.Image` when finished.
+
+## Performance
+
+Building the QR matrix is 4.5 to 6.4 times faster than in `qr_flutter`.
+Painting takes about the same time: between 3 % less and 2 % more, which is
+within the noise of the measurement.
+
+| Measurement (median, µs) | qr_flutter | qrcraft | Speedup |
+| --- | ---: | ---: | ---: |
+| Build the matrix, 1000 characters | 6954 | 1511 | 4.6× |
+| Build the matrix, 300 characters | 2058 | 322 | 6.4× |
+| Build the matrix, 30 characters | 222 | 49 | 4.5× |
+| Paint squares, 1000 characters | 858 | 829 | 1.03× |
+| Paint squares, 300 characters | 274 | 266 | 1.03× |
+| Paint squares, 30 characters | 41 | 42 | 0.98× |
+| Paint circles, 1000 characters | 1179 | 1151 | 1.02× |
+| Paint circles, 300 characters | 374 | 371 | 1.01× |
+| Paint circles, 30 characters | 52 | 53 | 0.98× |
+
+Each value is the median of three rounds. `qr_flutter` is the original
+repository at version 4.1.0 (commit `d5e7206`), measured with the same code.
+Measured on an Apple M6 (macOS, arm64) with Flutter 3.50.1. The benchmark runs
+inside `flutter test`, so Dart runs in JIT mode with assertions on: absolute
+times are higher than in a release build, and they depend on the machine.
+Compare the two columns, not the absolute numbers.
+
+To reproduce it from a full clone of this repository:
+
+```sh
+tool/benchmark.sh 3
+```
 
 ## QrImageView reference
 
