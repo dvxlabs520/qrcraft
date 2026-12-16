@@ -87,6 +87,7 @@ class QrCode {
   qr4.QrPayload _payload = qr4.QrPayload();
   int _rawBits = 0;
   qr4.QrCode? _built;
+  qr4.QrImage? _rendered;
 
   /// Adds [data] (encoded as UTF-8, in byte mode).
   void addData(String data) {
@@ -125,6 +126,7 @@ class QrCode {
     add();
     _rawBits += rawBits;
     _built = null;
+    _rendered = null;
   }
 
   /// Creates (once) the `package:qr` 4.x code for this data.
@@ -171,6 +173,16 @@ class QrCode {
   }
 }
 
+/// Returns the `package:qr` 4.x image of [qrCode] with the best mask pattern.
+///
+/// The image is made once and kept in [qrCode] until more data is added, so a
+/// painter and a widget that use the same [QrCode] do not repeat the work of
+/// choosing the mask.
+///
+/// Throws an [InputTooLongException] if the data does not fit.
+qr4.QrImage buildQr4Image(QrCode qrCode) =>
+    qrCode._rendered ??= qr4.QrImage(qrCode._build());
+
 /// Returns the `package:qr` 4.x code behind [qrCode].
 ///
 /// Throws an [InputTooLongException] if the data does not fit.
@@ -182,7 +194,7 @@ class QrImage {
   /// Generates a [QrImage] with the best mask pattern encoding [qrCode].
   ///
   /// Throws an [InputTooLongException] if the data does not fit in [qrCode].
-  QrImage(QrCode qrCode) : _image = qr4.QrImage(buildQr4Code(qrCode));
+  QrImage(QrCode qrCode) : _image = buildQr4Image(qrCode);
 
   /// Generates a specific image for the [qrCode] and [maskPattern].
   ///
