@@ -9,6 +9,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
+import 'input_too_long_exception.dart';
 import 'qr_code.dart';
 import 'qr_error_correct_level.dart';
 import 'qr_painter.dart';
@@ -178,8 +179,10 @@ class _QrImageViewState extends State<QrImageView> {
       _qr = _validationResult.isValid ? _validationResult.qrCode : null;
     } else if (widget._qrCode != null) {
       _qr = widget._qrCode;
-      _validationResult =
-          QrValidationResult(status: QrValidationStatus.valid, qrCode: _qr);
+      _validationResult = _validatePrebuilt(widget._qrCode!);
+      if (!_validationResult.isValid) {
+        _qr = null;
+      }
     }
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -203,7 +206,6 @@ class _QrImageViewState extends State<QrImageView> {
                     : _qrWidget(null, widgetSize);
               }
               if (snapshot.hasData) {
-                debugPrint('loaded image');
                 final loadedImage = snapshot.data;
                 return _qrWidget(loadedImage, widgetSize);
               } else {
@@ -215,6 +217,24 @@ class _QrImageViewState extends State<QrImageView> {
           return _qrWidget(null, widgetSize);
         }
       },
+    );
+  }
+
+  /// A [QrCode] made by the caller can hold more data than fits in it. That is
+  /// only found when the modules are made, so do it here, where the error can
+  /// still be shown with [QrImageView.errorStateBuilder].
+  QrValidationResult _validatePrebuilt(QrCode qrCode) {
+    try {
+      QrImage(qrCode);
+    } on InputTooLongException catch (error) {
+      return QrValidationResult(
+        status: QrValidationStatus.contentTooLong,
+        error: error,
+      );
+    }
+    return QrValidationResult(
+      status: QrValidationStatus.valid,
+      qrCode: qrCode,
     );
   }
 
