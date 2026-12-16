@@ -190,6 +190,69 @@ QrImageView(
 )
 ```
 
+A QR code with your own shapes for the eyes and the data modules. Ready to use
+shapes are `QrEyePainter.square`, `QrEyePainter.circle`,
+`QrDataModulePainter.square`, `QrDataModulePainter.circle` and
+`QrDataModulePainter.rounded`. To draw any other shape, extend `QrEyePainter`
+or `QrDataModulePainter` and implement `paint`:
+
+```dart
+QrImageView(
+  data: 'Any shape you like',
+  size: 320,
+  eyeStyle: const QrEyeStyle(
+    painter: QrEyePainter.square(borderRadius: 14),
+  ),
+  dataModuleStyle: const QrDataModuleStyle(
+    painter: QrDataModulePainter.rounded(borderRadius: 5),
+  ),
+)
+
+// A module that is a little smaller than its place.
+class InsetModule extends QrDataModulePainter {
+  const InsetModule();
+
+  @override
+  void paint(Canvas canvas, QrDataModuleGeometry module) {
+    canvas.drawRect(
+      module.bounds.deflate(module.bounds.width * 0.1),
+      Paint()..color = module.color,
+    );
+  }
+}
+```
+
+`QrDataModuleGeometry` tells you where the module is, its color and, with
+`isDarkAt`, whether its neighbours are dark. `QrEyeGeometry` tells you where the
+eye is, the size of a module and the colors of the frame and the dot. Keep
+enough contrast and a closed frame so that the code stays readable.
+
+A QR code from binary data (not only text):
+
+```dart
+QrImageView.fromBytes(
+  data: Uint8List.fromList([0x01, 0x02, 0xFF]),
+  size: 320,
+)
+```
+
+To paint a code in your own canvas, or to save it as an image, use
+`QrPainter`. `padding` leaves a margin around the code and `backgroundColor`
+fills the picture behind it:
+
+```dart
+final painter = QrPainter(
+  data: 'Save me',
+  version: QrVersions.auto,
+  padding: 20,
+  backgroundColor: const Color(0xFFFFFFFF),
+);
+final bytes = await painter.toImageData(512);
+```
+
+Without `size`, `QrImageView` is a square as wide as the space it is given, so
+inside a `Column` set a `size` to keep it from growing taller than the screen.
+
 # Outro
 ## Credits
 Thanks to Kevin Moore for his awesome [QR - Dart](https://github.com/kevmoo/qr.dart) library. It's the core of this library.

@@ -1,3 +1,19 @@
+# Unreleased
+- Based on `qr_flutter` 4.1.0. Moving from `qr_flutter` only needs the import to change, from `package:qr_flutter/qr_flutter.dart` to `package:qrcraft/qrcraft.dart`.
+- Use `qr` `^4.0.1` (from `^3.0.1`). The public API of `qr_flutter` 4.1.0 is kept: `QrCode`, `QrImage`, `QrErrorCorrectLevel` (as numbers) and `InputTooLongException` look as they did, and the codes are the same (checked against an independent encoder for every version and level).
+- Require Dart `^3.13.0` and Flutter `>=3.47.0`, which `qr` 4.0.1 needs.
+- The library no longer imports `package:flutter/material.dart`, which is deprecated.
+- Fix the code being painted bigger than its container, cutting the edges and the eyes (#104, #182, #194). The size of a module is not rounded to half a pixel any more. Codes whose module size was not a multiple of half a pixel look slightly different (a better fit); all the others render exactly the same pixels.
+- Fix `errorStateBuilder` not being shown when the data does not fit, also for `QrImageView.withQr` (#213, #229).
+- Fix the null check error in `QrPainter` (#223): the code is never `null` now.
+- Fix the eyes not drawn in some cases (#179), and draw the eye frames as filled shapes (#182, #194, #227).
+- Add `QrPainter.padding` (based on PR #228) and `QrPainter.backgroundColor` (#172).
+- `QrPainter` repaints when `color`, `emptyColor` or `gradient` change, and the style classes compare all their fields.
+- Remove the debug print "loaded image" (PR #220).
+- Add `QrEyePainter` and `QrDataModulePainter` to draw the eyes and the data modules with any shape (#224), with `QrEyeStyle.painter` and `QrDataModuleStyle.painter`. Ready to use shapes, with configurable rounded corners (#192): `QrEyePainter.square(borderRadius:)`, `QrEyePainter.circle()`, `QrDataModulePainter.square()`, `QrDataModulePainter.circle()` and `QrDataModulePainter.rounded(borderRadius:, joined:)`.
+- Add `QrImageView.fromBytes` and `QrValidator.validateBytes` to make codes from binary data (#206).
+- New tests: the pictures are compared with the ones of `qr_flutter` 4.1.0 pixel by pixel, the codes are compared with the encoder of `zxing2`, and the pictures are read by a decoder.
+
 # 4.1.0
 - Bump `qr` dependency (from `^3.0.0` to `^3.0.1`).
 
