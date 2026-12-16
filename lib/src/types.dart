@@ -164,6 +164,7 @@ class QrEmbeddedImageStyle {
     this.safeAreaMultiplier = 1,
     this.safeAreaPadding = EdgeInsets.zero,
     this.embeddedImageShape = EmbeddedImageShape.none,
+    this.clipShape = EmbeddedImageShape.none,
     this.shapeColor,
     this.borderRadius = 0,
   }) : assert(
@@ -199,7 +200,16 @@ class QrEmbeddedImageStyle {
   /// Optional background shape drawn behind the embedded image.
   final EmbeddedImageShape embeddedImageShape;
 
-  /// Corner radius for [EmbeddedImageShape.square] backgrounds.
+  /// Optional clip shape applied to the embedded image or widget itself.
+  ///
+  /// Defaults to [EmbeddedImageShape.none] (unclipped). Use
+  /// [EmbeddedImageShape.circle] for a circular avatar-style logo, or
+  /// [EmbeddedImageShape.square] together with [borderRadius] for rounded
+  /// corners. When combined with [safeArea], [EmbeddedImageShape.circle] also
+  /// shapes the cutout as a circle.
+  final EmbeddedImageShape clipShape;
+
+  /// Corner radius for [EmbeddedImageShape.square] backgrounds and clips.
   final double borderRadius;
 
   /// Fill color for [embeddedImageShape].
@@ -216,6 +226,7 @@ class QrEmbeddedImageStyle {
         safeAreaMultiplier,
         safeAreaPadding,
         embeddedImageShape,
+        clipShape,
         shapeColor,
         borderRadius,
       );
@@ -232,6 +243,7 @@ class QrEmbeddedImageStyle {
           safeAreaMultiplier == other.safeAreaMultiplier &&
           safeAreaPadding == other.safeAreaPadding &&
           embeddedImageShape == other.embeddedImageShape &&
+          clipShape == other.clipShape &&
           shapeColor == other.shapeColor &&
           borderRadius == other.borderRadius;
     }

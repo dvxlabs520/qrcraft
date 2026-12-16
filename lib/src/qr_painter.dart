@@ -220,8 +220,7 @@ class QrPainter extends CustomPainter {
     Size? embeddedImageSize;
     Offset? embeddedImagePosition;
     Rect? safeAreaRect;
-    final useCircularSafeArea =
-        embeddedImageStyle.embeddedImageShape == EmbeddedImageShape.circle;
+    final useCircularSafeArea = _useCircularSafeArea;
     if (embeddedImage != null) {
       final originalSize = Size(
         embeddedImage!.width.toDouble(),
@@ -531,8 +530,7 @@ class QrPainter extends CustomPainter {
 
     final xIsContains = x >= 0 && x <= maxIndexPixel;
     final yIsContains = y >= 0 && y <= maxIndexPixel;
-    final circular =
-        embeddedImageStyle.embeddedImageShape == EmbeddedImageShape.circle;
+    final circular = _useCircularSafeArea;
 
     return xIsContains && yIsContains
         ? _qrImage.isDark(y, x) &&
@@ -543,6 +541,10 @@ class QrPainter extends CustomPainter {
             )
         : false;
   }
+
+  bool get _useCircularSafeArea =>
+      embeddedImageStyle.embeddedImageShape == EmbeddedImageShape.circle ||
+      embeddedImageStyle.clipShape == EmbeddedImageShape.circle;
 
   Rect _computeSafeAreaRect(
     Size canvasSize,
@@ -844,7 +846,31 @@ class QrPainter extends CustomPainter {
     );
     final src = Alignment.center.inscribe(srcSize, Offset.zero & srcSize);
     final dst = Alignment.center.inscribe(size, position & size);
-    canvas.drawImageRect(embeddedImage!, src, dst, paint);
+    final clipShape = style?.clipShape ?? EmbeddedImageShape.none;
+    if (clipShape != EmbeddedImageShape.none) {
+      canvas.save();
+      switch (clipShape) {
+        case EmbeddedImageShape.circle:
+          canvas.clipPath(Path()..addOval(dst));
+          break;
+        case EmbeddedImageShape.square:
+          final radius = style?.borderRadius ?? 0;
+          if (radius > 0) {
+            canvas.clipRRect(
+              RRect.fromRectAndRadius(dst, Radius.circular(radius)),
+            );
+          } else {
+            canvas.clipRect(dst);
+          }
+          break;
+        case EmbeddedImageShape.none:
+          break;
+      }
+      canvas.drawImageRect(embeddedImage!, src, dst, paint);
+      canvas.restore();
+    } else {
+      canvas.drawImageRect(embeddedImage!, src, dst, paint);
+    }
   }
 
   /// if [gradient] != null, then only black [_qrDefaultColor],
