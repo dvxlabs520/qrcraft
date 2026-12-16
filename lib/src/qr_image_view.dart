@@ -5,6 +5,7 @@
  */
 
 import 'dart:async';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
@@ -50,6 +51,42 @@ class QrImageView extends StatefulWidget {
         'QR code version $version is not supported',
         ),
         _data = data,
+        _bytes = null,
+        _qrCode = null;
+
+  /// Create a new QR code using binary [data] and the passed options (or
+  /// using the default options). The bytes are stored as they are, so any
+  /// content works (not only text).
+  QrImageView.fromBytes({
+    required Uint8List data,
+    super.key,
+    this.size,
+    this.padding = const EdgeInsets.all(10.0),
+    this.backgroundColor = const Color(0x00000000),
+    @Deprecated('use colors in eyeStyle and dataModuleStyle instead')
+    this.foregroundColor = const Color(0xFF000000),
+    this.version = QrVersions.auto,
+    this.errorCorrectionLevel = QrErrorCorrectLevel.L,
+    this.errorStateBuilder,
+    this.constrainErrorBounds = true,
+    this.gapless = true,
+    this.embeddedImage,
+    this.embeddedImageStyle = const QrEmbeddedImageStyle(),
+    this.semanticsLabel = 'qr code',
+    this.eyeStyle = const QrEyeStyle(
+      eyeShape: QrEyeShape.square,
+    ),
+    this.dataModuleStyle = const QrDataModuleStyle(
+      dataModuleShape: QrDataModuleShape.square,
+    ),
+    this.embeddedImageEmitsError = false,
+    this.gradient,
+  }) : assert(
+        QrVersions.isSupportedVersion(version),
+        'QR code version $version is not supported',
+        ),
+        _data = null,
+        _bytes = data,
         _qrCode = null;
 
   /// Create a new QR code using the [QrCode] data and the passed options (or
@@ -85,10 +122,14 @@ class QrImageView extends StatefulWidget {
         'QR code version $version is not supported',
         ),
         _data = null,
+        _bytes = null,
         _qrCode = qr;
 
   // The data passed to the widget
   final String? _data;
+
+  // The binary data passed to the widget
+  final Uint8List? _bytes;
 
   // The QR code data passed to the widget
   final QrCode? _qrCode;
@@ -173,6 +214,13 @@ class _QrImageViewState extends State<QrImageView> {
     if (widget._data != null) {
       _validationResult = QrValidator.validate(
         data: widget._data!,
+        version: widget.version,
+        errorCorrectionLevel: widget.errorCorrectionLevel,
+      );
+      _qr = _validationResult.isValid ? _validationResult.qrCode : null;
+    } else if (widget._bytes != null) {
+      _validationResult = QrValidator.validateBytes(
+        data: widget._bytes!,
         version: widget.version,
         errorCorrectionLevel: widget.errorCorrectionLevel,
       );

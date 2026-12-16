@@ -4,6 +4,8 @@
  * See LICENSE for distribution and usage details.
  */
 
+import 'dart:typed_data';
+
 import 'input_too_long_exception.dart';
 import 'qr_code.dart';
 import 'qr_error_correct_level.dart';
@@ -19,18 +21,52 @@ class QrValidator {
     int version = QrVersions.auto,
     int errorCorrectionLevel = QrErrorCorrectLevel.L,
   }) {
+    return _validate(
+      fixedVersion: (qrCode) => qrCode.addData(data),
+      autoVersion: () => QrCode.fromData(
+        data: data,
+        errorCorrectLevel: errorCorrectionLevel,
+      ),
+      version: version,
+      errorCorrectionLevel: errorCorrectionLevel,
+    );
+  }
+
+  /// The same as [validate], for binary [data]. The bytes are stored as they
+  /// are, with no text encoding, so any content can be used (upstream issue
+  /// #206).
+  static QrValidationResult validateBytes({
+    required Uint8List data,
+    int version = QrVersions.auto,
+    int errorCorrectionLevel = QrErrorCorrectLevel.L,
+  }) {
+    return _validate(
+      fixedVersion: (qrCode) => qrCode.addByteData(ByteData.sublistView(data)),
+      autoVersion: () => QrCode.fromUint8List(
+        data: data,
+        errorCorrectLevel: errorCorrectionLevel,
+      ),
+      version: version,
+      errorCorrectionLevel: errorCorrectionLevel,
+    );
+  }
+
+  static QrValidationResult _validate({
+    required void Function(QrCode qrCode) fixedVersion,
+    required QrCode Function() autoVersion,
+    required int version,
+    required int errorCorrectionLevel,
+  }) {
     try {
       final QrCode qrCode;
       if (version != QrVersions.auto) {
-        qrCode = QrCode(version, errorCorrectionLevel)..addData(data);
+        qrCode = QrCode(version, errorCorrectionLevel);
+        fixedVersion(qrCode);
         // Check now that the data fits, instead of failing later while
         // painting (upstream issues #213 and #229).
         buildQr4Code(qrCode);
       } else {
-        qrCode = QrCode.fromData(
-          data: data,
-          errorCorrectLevel: errorCorrectionLevel,
-        );
+        qrCode = autoVersion();
       }
       return QrValidationResult(
         status: QrValidationStatus.valid,
