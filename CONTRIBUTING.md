@@ -56,3 +56,9 @@ before and after, and include both outputs in the pull request.
   [BSD-3-Clause license](LICENSE) of this project.
 
 Please follow the [code of conduct](CODE_OF_CONDUCT.md).
+
+## Releases
+
+Maintainers release a version by updating `version` in `pubspec.yaml` and
+`CHANGELOG.md`, then pushing a tag `v<version>` (for example `v1.0.1`) on that
+commit. The `Publish to pub.dev` workflow publishes it.
