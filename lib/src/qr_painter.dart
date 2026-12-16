@@ -482,8 +482,8 @@ class QrPainter extends CustomPainter {
           Radius.circular(dataModuleStyle.outsideBorderRadius);
       final paintsLight =
           customPainter != null && customPainter.paintsLightModules;
-      final isDarkAtCallback = customPainter != null
-          ? (int row, int column) => _isDarkOnSide(
+      final bool Function(int, int)? isDarkAtCallback = customPainter != null
+          ? (row, column) => _isDarkOnSide(
                 column,
                 row,
                 safeAreaRect,
