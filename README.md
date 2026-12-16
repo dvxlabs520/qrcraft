@@ -1,305 +1,376 @@
-<img src="https://storage.googleapis.com/product-logos/logo_qr_flutter.png" align="center" width="200">
+# qrcraft
 
-QR.Flutter is a Flutter library for simple and fast QR code rendering via a Widget or custom painter.
+Render QR codes in Flutter from text, bytes or a prebuilt code. Use a widget
+for the screen, a painter for a canvas, or export a PNG without mounting a
+widget. Style the cells, corner markers and center image independently.
 
-# Need help?
+qrcraft is a fork of [qr_flutter](https://github.com/theyakka/qr.flutter)
+by Luke Freeman / the QR.Flutter authors, based on version 4.1.0.
+See the [BSD-3-Clause license](LICENSE) and [contributor credits](CREDITS.md).
 
-Please do not submit an issue for a "How do i ..?" or "What is the deal with ..?" type question. They will pretty much be closed instantly. If you have questions, please ask them on the Discussions board or on Stack Overflow. They will get answered there.
+| Joined corners | Dots and tinted cells | Clipped logo |
+| :---: | :---: | :---: |
+| <img src="doc/gallery/gradient.png" width="164" alt="Navy to teal QR with rounded corners"> | <img src="doc/gallery/dots.png" width="164" alt="Plum dots and navy frames on pale pink cells"> | <img src="doc/gallery/logo.png" width="164" alt="Navy QR with an amber compass in a white cutout"> |
 
-Using issues creates a large amount of noise and results in real issues getting fixed slower.
+All three codes open [flutter.dev](https://flutter.dev). The
+[example app](example/) lets you edit the content, compare six styles and
+preview a PNG. Its [gallery test](example/tool/gallery_test.dart) exports
+these images and reads them back at full size and preview size.
 
-# Features
-- Null safety
-- Built on [QR - Dart](https://github.com/kevmoo/qr.dart)
-- Automatic QR code version/type detection or manual entry 
-- Supports QR code versions 1 - 40
-- Error correction / redundancy
-- Configurable output size, padding, background and foreground colors
-- Supports image overlays
-- Export to image data to save to file or use in memory
-- No internet connection required
+## Installation
 
-# Installing
+Requires Flutter 3.47 or newer and Dart `^3.13.0`. qrcraft uses `qr` 4.x.
 
-**Version compatibility**: 4.0.0+ supports null safety and requires a version of Flutter that is compatible.
-If you're using an incompatible version of flutter, please use a 3.x version of this library.
-
-You should add the following to your `pubspec.yaml` file:
+<!-- Replace the local installation options with the pub.dev dependency at release. -->
+This package is not published on pub.dev. If your app and the qrcraft
+checkout are sibling directories, add this to your app's `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  qr_flutter: ^4.1.0
+  qrcraft:
+    path: ../qrcraft
 ```
 
-**Note**: If you're using the Flutter `master` channel, if you encounter build issues, or want to try the latest and greatest then you should use the `master` branch and not a specific release version. To do so, use the following configuration in your `pubspec.yaml`:
- 
+Alternatively, use a local Git checkout. Replace the example path with the
+absolute path to your qrcraft repository. Set `ref` to a commit for a
+reproducible build.
+
 ```yaml
 dependencies:
-  qr_flutter:
+  qrcraft:
     git:
-      url: https://github.com/theyakka/qr.flutter
+      url: file:///absolute/path/to/qrcraft
+      ref: main
 ```
 
-Keep in mind the `master` branch could be unstable.
+Run `flutter pub get` in your app.
 
-After adding the dependency to your `pubspec.yaml` you can run: `flutter packages get` or update your packages using
-your IDE.
+## Migrating from qr_flutter
 
-# Getting started
-To start, import the dependency in your code:
+Replace the dependency as above. For typical `QrImageView` usage, the only
+Dart change is the import:
 
-```dart
-import 'package:qr_flutter/qr_flutter.dart';
+```diff
+-import 'package:qr_flutter/qr_flutter.dart';
++import 'package:qrcraft/qrcraft.dart';
 ```
 
-Next, to render a basic QR code you can use the following code (or something like it):
+Check these differences if you use the lower-level API:
+
+- `QrBitBuffer` is no longer exported.
+- `QrImageView.padding` now has type `EdgeInsetsGeometry`. Existing
+  `EdgeInsets` values still work. To read a physical side, use
+  `view.padding.resolve(Directionality.of(context)).left`.
+- `QrCode.fromData` and `QrCode.fromUint8List` can throw
+  `InputTooLongException` during construction. Catch it around code creation
+  as well as rendering. The `providedInput` and `inputLimit` bit counts can
+  differ from 4.1.0. In particular, fixed-version byte inputs use data bits
+  without headers. Use `QrValidator` instead of comparing exception text.
+- `QrImage.qrModules` and `dataCache` are gone. Use `moduleCount` and
+  `isDark(row, column)` to read the grid.
+
+If you compare screenshots, fractional cell sizes can change edge pixels.
+An explicit `emptyColor` now paints light cells and the gaps inside the
+corner markers. See the [changelog](CHANGELOG.md) for details.
+
+## Show a QR code
+
+Use these imports for the examples below. You only need `dart:typed_data`
+for binary input and PNG export.
 
 ```dart
-QrImageView(
-  data: '1234567890',
-  version: QrVersions.auto,
-  size: 200.0,
-),
+import 'dart:typed_data';
+
+import 'package:flutter/widgets.dart';
+import 'package:qrcraft/qrcraft.dart';
 ```
 
-Depending on your data requirements you may want to tweak the QR code output. The following options are available:
-
-| Property                  | Type                 | Description                                                                                                                                                                                         |
-|---------------------------|----------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `version`                 | int                  | `QrVersions.auto` or a value between 1 and 40. See http://www.qrcode.com/en/about/version.html for limitations and details.                                                                         |
-| `errorCorrectionLevel`    | int                  | A value defined on `QrErrorCorrectLevel`. e.g.: `QrErrorCorrectLevel.L`.                                                                                                                            |
-| `size`                    | double               | The (square) size of the image. If not given, will auto size using shortest size constraint.                                                                                                        |
-| `padding`                 | EdgeInsets           | Padding surrounding the QR code data.                                                                                                                                                               |
-| `backgroundColor`         | Color                | The background color (default is none).                                                                                                                                                             |
-| `eyeStyle`                | QrEyeStyle           | Configures the QR code eyes' (corners') shape and color.                                                                                                                                            |
-| `dataModuleStyle`         | QrDataModuleStyle    | Configures the shape and the color of the dots.                                                                                                                                                     |
-| `gapless`                 | bool                 | Adds an extra pixel in size to prevent gaps (default is true).                                                                                                                                      |
-| `errorStateBuilder`       | QrErrorBuilder       | Allows you to show an error state `Widget` in the event there is an error rendering the QR code (e.g.: version is too low, input is too long, etc).                                                 |
-| `constrainErrorBounds`    | bool                 | If true, the error `Widget` will be constrained to the square that the QR code was going to be drawn in. If false, the error state `Widget` will grow/shrink to whatever size it needs.             |
-| `embeddedImage`           | ImageProvider        | An `ImageProvider` that defines an image to be overlaid in the center of the QR code.                                                                                                               |
-| `embeddedImageStyle`      | QrEmbeddedImageStyle | Properties to style the embedded image.                                                                                                                                                             |
-| `embeddedImageEmitsError` | bool                 | If true, any failure to load the embedded image will trigger the `errorStateBuilder` or render an empty `Container`. If false, the QR code will be rendered and the embedded image will be ignored. |
-| `semanticsLabel`          | String               | `semanticsLabel` will be used by screen readers to describe the content of the QR code.                                                                                                             |
-| `borderRadius`            | double               | Setting corner rounding for shape types `QrEyeShape.square`, `QrDataModuleShape.square`, `EmbeddedImageShape.square`. Set in appropriate styles.                                                    |
-| `roundedOutsideCorners`   | bool                 | If true, the outer corners of the data are rounded. Set to `QrDataModuleStyle`. Rounded to `borderRadius` by default. Only `QrDataModuleShape.square`.                                              |
-| `outsideBorderRadius`     | double               | It is set if the outer rounding `outsideBorderRadius` should differ from the inner one `borderRadius`. No more than `borderRadius`. Only `QrDataModuleShape.square`                                 |
-| `gradient`                | Gradient             | Changing the solid color of the code to a gradient, e.g. `LinearGradient`.                                                                                                                          | 
-| `safeArea`                | bool                 | If true, data is hidden behind the `embeddedImage`. Set to `QrEmbeddedImageStyle`.                                                                                                                  |
-| `safeAreaMultiplier`      | double               | Multiplier `safeArea` size.                                                                                                                                                                         |
-
-# Examples
-
-There is a simple, working, example Flutter app in the `/example` directory. You can use it to play with all
-the options. 
-
-Also, the following examples give you a quick overview on how to use the library.
-
-A basic QR code will look something like:
-
 ```dart
-QrImageView(
-  data: 'This is a simple QR code',
-  version: QrVersions.auto,
-  size: 320,
-  gapless: false,
-)
+Widget ticket() => QrImageView(
+  data: 'https://flutter.dev',
+  size: 290,
+  padding: const EdgeInsets.all(40),
+  backgroundColor: const Color(0xffffffff),
+  semanticsLabel: 'QR code for the Flutter website',
+  errorStateBuilder: (context, error) => const Text('Try a shorter link.'),
+);
 ```
 
-A QR code with an image (from your application's assets) will look like:
+### Keep it readable
+
+- A **module** is one cell of the grid. Leave a blank border (the quiet
+  zone) at least four modules wide on every side. For a square of side
+  `s` and a grid with `n` modules per side, use `4 * s / (n + 8)` as the
+  minimum uniform padding. A 290-wide view with 40 on each side works
+  even for the smallest grid, 21 cells across. The default 10 is fixed.
+- Use an opaque light background and dark modules. Check both ends of a
+  gradient and any intermediate colors against the light cells. Keep the
+  three corner markers (eyes) distinct.
+- A logo replaces part of the code. Keep it small, start with error
+  correction level `H`, and scan the final result at its intended size.
+  Test again when the data, surface or print size changes.
+- Give the QR a descriptive `semanticsLabel` and offer the link or text
+  beside it so people can use it without a camera.
+
+## Style the grid
+
+### Rounded corners and gradients
 
 ```dart
-QrImageView(
-  data: 'This QR code has an embedded image as well',
-  version: QrVersions.auto,
-  size: 320,
-  gapless: false,
-  embeddedImage: AssetImage('assets/images/my_embedded_image.png'),
-  embeddedImageStyle: QrEmbeddedImageStyle(
-    size: Size(80, 80),
+Widget roundedCode() => QrImageView(
+  data: 'https://flutter.dev',
+  size: 290,
+  padding: const EdgeInsets.all(40),
+  backgroundColor: const Color(0xffffffff),
+  gradient: const LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xff142d48), Color(0xff007161)],
   ),
-)
-```
-
-To show an error state in the event that the QR code can't be validated:
-
-```dart
-QrImageView(
-  data: 'This QR code will show the error state instead',
-  version: 1,
-  size: 320,
-  gapless: false,
-  errorStateBuilder: (cxt, err) {
-    return Container(
-      child: Center(
-        child: Text(
-          'Uh oh! Something went wrong...',
-          textAlign: TextAlign.center,
-        ),
-      ),
-    );
-  },
-)
-```
-
-A QR code with inside and outside corners rounding and safe area of embedded image:
-
-```dart
-QrImageView(
-  data: 'London is the capital of Great Britain',
-  version: QrVersions.auto,
-  size: 320,
   eyeStyle: const QrEyeStyle(
-    borderRadius: 10,
+    painter: QrEyePainter.square(borderRadius: 8),
   ),
   dataModuleStyle: const QrDataModuleStyle(
-    borderRadius: 5,
-    roundedOutsideCorners: true,
+    painter: QrDataModulePainter.rounded(borderRadius: 3, joined: true),
   ),
-  embeddedImage: AssetImage('assets/images/my_embedded_image.png'),
-  embeddedImageStyle: QrEmbeddedImageStyle(
-    size: Size.square(40),
-    color: Colors.white,
-    safeArea: true,
-    safeAreaMultiplier: 1.1,
-    embeddedImageShape: EmbeddedImageShape.square,
-    borderRadius: 10,
-  ),
-)
+);
 ```
 
-A QR code with gradient:
+`joined: true` rounds exposed corners. Set it to `false` for separate
+rounded tiles. The built-in painters also offer `.square()` and `.circle()`
+for both eyes and modules. A painter takes over shape and corner geometry
+from the style's shape and radius fields.
+
+### Light cells and eye centers
 
 ```dart
-QrImageView(
-  data: 'Rainbow after the rain',
-  version: QrVersions.auto,
-  size: 320,
-  gradient: LinearGradient(
-    begin: Alignment.bottomLeft,
-    end: Alignment.topRight,
-      colors: [
-      Color(0xffff0000),
-      Color(0xffffa500),
-      Color(0xffffff00),
-      Color(0xff008000),
-      Color(0xff0000ff),
-      Color(0xff4b0082),
-      Color(0xffee82ee),
-    ],
-  ),
-)
-```
-
-A QR code with your own shapes for the eyes and the data modules. Ready to use
-shapes are `QrEyePainter.square`, `QrEyePainter.circle`,
-`QrDataModulePainter.square`, `QrDataModulePainter.circle` and
-`QrDataModulePainter.rounded`. To draw any other shape, extend `QrEyePainter`
-or `QrDataModulePainter` and implement `paint`:
-
-```dart
-QrImageView(
-  data: 'Any shape you like',
-  size: 320,
+Widget dottedCode() => QrImageView(
+  data: 'https://flutter.dev',
+  size: 290,
+  padding: const EdgeInsets.all(40),
+  backgroundColor: const Color(0xffffffff),
+  emptyColor: const Color(0xfff6edf5),
   eyeStyle: const QrEyeStyle(
-    painter: QrEyePainter.square(borderRadius: 14),
+    gradient: LinearGradient(colors: [Color(0xff142d48), Color(0xff40204c)]),
+    borderRadius: 8,
+    eyeballStyle: QrEyeballStyle(
+      shape: QrEyeShape.circle,
+      color: Color(0xff802254),
+    ),
   ),
   dataModuleStyle: const QrDataModuleStyle(
-    painter: QrDataModulePainter.rounded(borderRadius: 5),
+    painter: QrDataModulePainter.circle(),
+    gradient: LinearGradient(colors: [Color(0xff802254), Color(0xff512442)]),
   ),
-)
+);
+```
 
-// A module that is a little smaller than its place.
-class InsetModule extends QrDataModulePainter {
-  const InsetModule();
+A style gradient overrides the global gradient, which overrides the style
+color. A data gradient spans the matrix. An eye gradient restarts at each
+frame. The center dot inherits the frame paint unless you set its own
+`gradient` or `color`, in that order. A square dot also accepts `borderRadius`.
+
+### Custom painters
+
+Draw inside the supplied bounds. Use the supplied paints to retain gradients
+and light cell colors. This example rounds opposite corners on each module
+and scales the eye radius with the cell size.
+
+```dart
+class Leaf extends QrDataModulePainter {
+  const Leaf();
 
   @override
   void paint(Canvas canvas, QrDataModuleGeometry module) {
-    canvas.drawRect(
-      module.bounds.deflate(module.bounds.width * 0.1),
+    final r = Radius.circular(module.bounds.shortestSide * 0.44);
+    canvas.drawRRect(
+      RRect.fromRectAndCorners(module.bounds, topLeft: r, bottomRight: r),
       module.paint,
     );
   }
 }
+
+class SoftEye extends QrEyePainter {
+  const SoftEye();
+
+  @override
+  void paint(Canvas canvas, QrEyeGeometry eye) {
+    QrEyePainter.square(borderRadius: eye.moduleSize).paint(canvas, eye);
+  }
+}
+
+Widget customCode() => QrImageView(
+  data: 'https://flutter.dev',
+  size: 290,
+  padding: const EdgeInsets.all(40),
+  backgroundColor: const Color(0xffffffff),
+  eyeStyle: const QrEyeStyle(painter: SoftEye()),
+  dataModuleStyle: const QrDataModuleStyle(painter: Leaf()),
+);
 ```
 
-`QrDataModuleGeometry` tells you where the module is, how to paint it
-(`paint`, with the color or the gradient) and, with `isDarkAt`, whether its
-neighbours are dark. `QrEyeGeometry` tells you where the eye is, the size of a
-module and how to paint the frame (`framePaint`), the ring (`gapPaint`) and the
-dot (`dotPaint`). Keep enough contrast and a closed frame so that the code
-stays readable.
+For a fully custom eye, keep a closed dark frame, a light gap and a dark
+center using `eye.framePaint`, `eye.gapPaint` and `eye.dotPaint`. Use
+`module.isDarkAt(rowOffset, columnOffset)` to check neighbors. The module
+painter receives light cells when `emptyColor` is visible or you override
+`paintsLightModules` to return `true`. Check `module.isDark` to tell them apart.
 
-Your shapes work with the rest of the options, as long as you paint with those
-paints:
+## Add a logo or widget
 
-- `gradient`, `QrDataModuleStyle.gradient` and `QrEyeStyle.gradient` colour
-  the modules and the eyes of any shape.
-- `QrEyeStyle.eyeballStyle` gives the dot of the eye its own color, gradient,
-  shape and corner radius (the ready to use eyes follow all of them).
-- `emptyColor` fills the light modules with the shape of the painter, and the
-  ring of the eyes.
-- The clean area behind a logo (`QrEmbeddedImageStyle.safeArea`) is respected,
-  for the logo (`embeddedImage`) and for `embeddedWidget` alike.
-- `toImage`, `toPngBytes` and `QrExporter` draw the same picture as the widget.
+Copy [the example compass](example/assets/compass.png) to `assets/compass.png`
+and list it under `flutter.assets` in your app's `pubspec.yaml`, or use your
+own asset.
 
 ```dart
-QrImageView(
-  data: 'Everything together',
-  size: 320,
-  backgroundColor: Colors.white,
-  emptyColor: const Color(0xFFE8F5E9),
-  dataModuleStyle: const QrDataModuleStyle(
-    painter: QrDataModulePainter.rounded(borderRadius: 3),
-    gradient: LinearGradient(colors: [Color(0xFF0D2A4B), Color(0xFF004D40)]),
-  ),
-  eyeStyle: const QrEyeStyle(
-    painter: QrEyePainter.square(borderRadius: 10),
-    color: Color(0xFF0D2A4B),
-    eyeballStyle: QrEyeballStyle(color: Color(0xFF8E0000)),
-  ),
-  embeddedWidget: const FlutterLogo(size: 64),
+QrImageView logoCode() => QrImageView(
+  data: 'https://flutter.dev',
+  size: 287,
+  padding: const EdgeInsets.all(42),
+  backgroundColor: const Color(0xffffffff),
+  errorCorrectionLevel: QrErrorCorrectLevel.H,
+  embeddedImage: const AssetImage('assets/compass.png'),
   embeddedImageStyle: const QrEmbeddedImageStyle(
-    size: Size.square(64),
+    size: Size.square(34),
     safeArea: true,
+    safeAreaPadding: EdgeInsets.all(3),
     clipShape: EmbeddedImageShape.circle,
   ),
-)
-```
-
-A QR code from binary data (not only text):
-
-```dart
-QrImageView.fromBytes(
-  data: Uint8List.fromList([0x01, 0x02, 0xFF]),
-  size: 320,
-)
-```
-
-To paint a code in your own canvas, or to save it as an image, use
-`QrPainter`. `padding` leaves a margin around the code and `backgroundColor`
-fills the picture behind it. (`toImage`, `toImageData` and `toPngBytes` also
-take their own `padding`, which can be an `EdgeInsetsGeometry`, and
-`backgroundColor`; use one or the other, as they add up.)
-
-```dart
-final painter = QrPainter(
-  data: 'Save me',
-  version: QrVersions.auto,
-  padding: 20,
-  backgroundColor: const Color(0xFFFFFFFF),
 );
-final bytes = await painter.toImageData(512);
 ```
 
-Without `size`, `QrImageView` is a square as wide as the space it is given, so
-inside a `Column` set a `size` to keep it from growing taller than the screen.
+`safeArea` skips modules that intersect the cutout. `safeAreaMultiplier`
+scales the reserved size before `safeAreaPadding` adds space.
+`clipShape` crops the content. Use `EmbeddedImageShape.square` with
+`borderRadius` for rounded corners. To draw a backing shape, set
+`embeddedImageShape` and `shapeColor`.
 
-# Outro
-## Credits
-Thanks to Kevin Moore for his awesome [QR - Dart](https://github.com/kevmoo/qr.dart) library. It's the core of this library.
+Use `embeddedWidget` instead of `embeddedImage` for a live overlay:
 
-For author/contributor information, see the `AUTHORS` file.
+```dart
+Widget badgeCode() => QrImageView(
+  data: 'https://flutter.dev',
+  size: 287,
+  padding: const EdgeInsets.all(42),
+  backgroundColor: const Color(0xffffffff),
+  errorCorrectionLevel: QrErrorCorrectLevel.H,
+  embeddedWidget: const ExcludeSemantics(
+    child: FittedBox(
+      child: Text('Q', style: TextStyle(color: Color(0xff142d48))),
+    ),
+  ),
+  embeddedImageStyle: const QrEmbeddedImageStyle(
+    size: Size.square(34),
+    safeArea: true,
+    safeAreaPadding: EdgeInsets.all(3),
+  ),
+);
+```
 
-## License
+Off-screen export preserves the cutout and omits the live widget. Use an
+image for a portable logo, or capture a painted `RepaintBoundary` around
+the view to include the widget.
 
-QR.Flutter is released under a BSD-3 license. See `LICENSE` for details.
+## Encode bytes
+
+```dart
+Widget binaryCode(Uint8List bytes) {
+  final result = QrValidator.validateBytes(data: bytes);
+  if (!result.isValid) {
+    return const Text('Choose a smaller payload.');
+  }
+  return QrImageView.fromBytes(
+    data: bytes,
+    size: 290,
+    padding: const EdgeInsets.all(40),
+    backgroundColor: const Color(0xffffffff),
+    semanticsLabel: 'QR code containing binary data',
+  );
+}
+```
+
+`fromBytes` preserves the input bytes. Use a reader that supports binary
+payloads. For a prebuilt code, pass `result.qrCode!` to
+`QrImageView.withQr(qr: ...)` or `QrPainter.withQr(qr: ...)` after validation.
+For text, use `QrValidator.validate(data: text)`.
+
+## Export a PNG
+
+Use `await view.toPngBytes(pixelRatio: 2)` to export the configuration of an
+existing `QrImageView`. Supply `size:` if the view gets its size from layout.
+To generate an image without a widget, use `QrExporter`:
+
+```dart
+Future<Uint8List?> exportCode() => QrExporter.toPngBytes(
+  data: 'https://flutter.dev',
+  size: 290,
+  pixelRatio: 2,
+  padding: const EdgeInsets.all(40),
+  backgroundColor: const Color(0xffffffff),
+);
+```
+
+This produces a 580 × 580 PNG. Check for `null` before using the bytes.
+Supply either `data` or `qr` to the exporter. For a logo, pass either
+`embeddedImageProvider` or a decoded `embeddedImage`.
+
+For a canvas, pass a `QrPainter` to `CustomPaint`. You can also export the
+same painter directly:
+
+```dart
+Future<Uint8List?> paintCode() {
+  final painter = QrPainter(
+    data: 'https://flutter.dev',
+    version: QrVersions.auto,
+    gapless: true,
+    padding: 40,
+    backgroundColor: const Color(0xffffffff),
+  );
+  return painter.toPngBytes(290);
+}
+```
+
+`QrPainter.padding` is a uniform `double`. Export methods accept additional
+`EdgeInsetsGeometry` padding, so the two margins add up. Pass
+`textDirection` when exporting with directional insets (default: LTR).
+The view, painter and exporter also offer `toImageData` and `toImage`.
+Dispose the returned `ui.Image` when finished.
+
+## QrImageView reference
+
+| Parameter | Type | Default or behavior |
+| --- | --- | --- |
+| `data` | `String` or `Uint8List` | Required for the default constructor or `.fromBytes`, respectively. |
+| `qr` | `QrCode` | Required for `.withQr`. The code defines its version and correction level. |
+| `size` | `double?` | Shortest available side. Provide a size if both axes are unbounded. |
+| `padding` | `EdgeInsetsGeometry` | `EdgeInsets.all(10)`. Supports `EdgeInsetsDirectional`. |
+| `version` | `int` | `QrVersions.auto` or a fixed version from 1 to 40. |
+| `errorCorrectionLevel` | `int` | `QrErrorCorrectLevel.L`. Also accepts `M`, `Q` and `H`. |
+| `backgroundColor` | `Color` | Transparent, including the margin. |
+| `emptyColor` | `Color?` | `null` leaves light cells and eye gaps transparent. |
+| `gradient` | `Gradient?` | `null`. Applies to dark cells and eyes. |
+| `eyeStyle` | `QrEyeStyle` | Square black eyes. Supports `painter`, `gradient` and `eyeballStyle`. |
+| `dataModuleStyle` | `QrDataModuleStyle` | Square black cells. Supports `painter` and `gradient`. |
+| `foregroundColor` | `Color` | Black. Deprecated. Use the two style colors. |
+| `gapless` | `bool` | `true` on the view and exporter, `false` on `QrPainter`. |
+| `embeddedImage` | `ImageProvider?` | `null`. Center image, mutually exclusive with `embeddedWidget`. |
+| `embeddedWidget` | `Widget?` | `null`. Defaults to a quarter of the inner side when present. |
+| `embeddedImageStyle` | `QrEmbeddedImageStyle` | Cutout off, multiplier 1, zero `safeAreaPadding`, no `clipShape` or backing shape. |
+| `embeddedImageEmitsError` | `bool` | `false` falls back to the code alone if image loading fails. |
+| `errorStateBuilder` | `QrErrorBuilder?` | `null` shows an empty area on validation failure. |
+| `constrainErrorBounds` | `bool` | `true` constrains the error view to the QR bounds. |
+| `semanticsLabel` | `String` | `'qr code'`. Describe the destination or purpose. |
+| `key` | `Key?` | `null`. Standard Flutter widget key. |
+
+### QrEmbeddedImageStyle
+
+| Parameter | Type | Default or behavior |
+| --- | --- | --- |
+| `size` | `Size?` | `null`. Set both dimensions to control the overlay size. |
+| `color` | `Color?` | `null`. Optional image tint. |
+| `safeArea` | `bool` | `false`. Enable to reserve space behind the overlay. |
+| `safeAreaMultiplier` | `double` | `1`. Scales the cutout independently of the overlay. |
+| `safeAreaPadding` | `EdgeInsets` | `EdgeInsets.zero`. Extra margin around the scaled cutout. |
+| `clipShape` | `EmbeddedImageShape` | `none`. Use `square` or `circle` to clip the content. |
+| `embeddedImageShape` | `EmbeddedImageShape` | `none`. Backing shape behind the content. |
+| `shapeColor` | `Color?` | `null`. Override the backing shape's fill. |
+| `borderRadius` | `double` | `0`. Applies to square clips and backing shapes. |
