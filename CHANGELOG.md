@@ -20,6 +20,7 @@
 - Add gradients that work with shaders: `QrDataModuleStyle.gradient` and `QrEyeStyle.gradient`; the gradient of the whole code (`gradient`) no longer paints over the background (#143).
 - Add `QrEyeStyle.eyeballStyle` (`QrEyeballStyle`): own color, gradient, shape and corner radius for the dot of the eyes (PR #133, PR #188).
 - Add `toImage`, `toImageData` and `toPngBytes` to `QrImageView` and `QrPainter`, and `QrExporter` to export a code without a widget (#225, #189, #170).
+- The export methods throw an `ArgumentError` for a size, pixel ratio or padding that cannot be used, `InputTooLongException` when the data does not fit, and pass on the errors of the embedded image. `toImageData` and `toPngBytes` return `null` only when the picture cannot be turned into bytes.
 - The shapes of `QrEyePainter` and `QrDataModulePainter` work with all of the above: gradients (`QrDataModuleGeometry.paint`, `QrEyeGeometry.framePaint` and `dotPaint`), the eyeball style, `emptyColor` and the clean area behind a logo.
 - New tests: the pictures are compared with the ones of `qr_flutter` 4.1.0 pixel by pixel, the codes are compared with the encoder of `zxing2`, and the pictures are read by a decoder.
 
