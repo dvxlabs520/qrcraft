@@ -38,6 +38,7 @@ class QrPainter extends CustomPainter {
     this.gapless = false,
     this.embeddedImage,
     this.embeddedImageStyle = const QrEmbeddedImageStyle(),
+    this.embeddedExclusionSize,
     this.eyeStyle = const QrEyeStyle(),
     this.dataModuleStyle = const QrDataModuleStyle(),
     this.gradient,
@@ -59,6 +60,7 @@ class QrPainter extends CustomPainter {
     this.gapless = false,
     this.embeddedImage,
     this.embeddedImageStyle = const QrEmbeddedImageStyle(),
+    this.embeddedExclusionSize,
     this.eyeStyle = const QrEyeStyle(),
     this.dataModuleStyle = const QrDataModuleStyle(),
     this.gradient,
@@ -99,6 +101,11 @@ class QrPainter extends CustomPainter {
 
   /// Styling options for the image overlay.
   final QrEmbeddedImageStyle embeddedImageStyle;
+
+  /// Optional size of a centered exclusion zone (for example, an embedded
+  /// widget overlay) used to compute [embeddedImageStyle]'s safe area cutout
+  /// and background shape when [embeddedImage] is `null`.
+  final Size? embeddedExclusionSize;
 
   /// Styling option for QR Eye ball and frame.
   final QrEyeStyle eyeStyle;
@@ -218,8 +225,8 @@ class QrPainter extends CustomPainter {
 //            paintMetrics.innerContentSize, paintMetrics.innerContentSize),
 //        paint);
 
-    Size? embeddedImageSize;
-    Offset? embeddedImagePosition;
+    Size? overlaySize;
+    Offset? overlayPosition;
     Rect? safeAreaRect;
     final useCircularSafeArea = _useCircularSafeArea;
     if (embeddedImage != null) {
@@ -228,15 +235,26 @@ class QrPainter extends CustomPainter {
         embeddedImage!.height.toDouble(),
       );
       final requestedSize = embeddedImageStyle.size;
-      embeddedImageSize = _scaledAspectSize(size, originalSize, requestedSize);
-      embeddedImagePosition = Offset(
-        (size.width - embeddedImageSize.width) / 2.0,
-        (size.height - embeddedImageSize.height) / 2.0,
+      overlaySize = _scaledAspectSize(size, originalSize, requestedSize);
+    } else if (embeddedExclusionSize != null) {
+      if (!embeddedExclusionSize!.isEmpty) {
+        overlaySize = embeddedExclusionSize;
+      } else if (_hasOneNonZeroSide(embeddedExclusionSize!)) {
+        overlaySize = Size.square(embeddedExclusionSize!.longestSide);
+      } else {
+        overlaySize = Size.square(0.25 * size.shortestSide);
+      }
+    }
+
+    if (overlaySize != null) {
+      overlayPosition = Offset(
+        (size.width - overlaySize.width) / 2.0,
+        (size.height - overlaySize.height) / 2.0,
       );
       if (embeddedImageStyle.safeArea) {
         safeAreaRect = _computeSafeAreaRect(
           size,
-          embeddedImageSize,
+          overlaySize,
           embeddedImageStyle,
         );
       }
@@ -245,17 +263,17 @@ class QrPainter extends CustomPainter {
         final shapeColor = embeddedImageStyle.shapeColor ?? color;
 
         final squareRect = Rect.fromLTWH(
-          embeddedImagePosition.dx,
-          embeddedImagePosition.dy,
-          embeddedImageSize.width,
-          embeddedImageSize.height,
+          overlayPosition.dx,
+          overlayPosition.dy,
+          overlaySize.width,
+          overlaySize.height,
         );
 
         final paint = Paint()..color = shapeColor;
 
-        switch(embeddedImageStyle.embeddedImageShape) {
+        switch (embeddedImageStyle.embeddedImageShape) {
           case EmbeddedImageShape.square:
-            if(embeddedImageStyle.borderRadius > 0) {
+            if (embeddedImageStyle.borderRadius > 0) {
               final roundedRect = RRect.fromRectAndRadius(
                 squareRect,
                 Radius.circular(embeddedImageStyle.borderRadius),
@@ -266,11 +284,13 @@ class QrPainter extends CustomPainter {
             }
             break;
           case EmbeddedImageShape.circle:
-            final roundedRect = RRect.fromRectAndRadius(squareRect,
-                Radius.circular(squareRect.width / 2));
+            final roundedRect = RRect.fromRectAndRadius(
+              squareRect,
+              Radius.circular(squareRect.width / 2),
+            );
             canvas.drawRRect(roundedRect, paint);
             break;
-          default:
+          case EmbeddedImageShape.none:
             break;
         }
       }
@@ -511,8 +531,8 @@ class QrPainter extends CustomPainter {
     if (embeddedImage != null) {
       _drawImageOverlay(
         canvas,
-        embeddedImagePosition!,
-        embeddedImageSize!,
+        overlayPosition!,
+        overlaySize!,
         embeddedImageStyle,
       );
     }
@@ -939,6 +959,7 @@ class QrPainter extends CustomPainter {
           gapless != oldPainter.gapless ||
           embeddedImage != oldPainter.embeddedImage ||
           embeddedImageStyle != oldPainter.embeddedImageStyle ||
+          embeddedExclusionSize != oldPainter.embeddedExclusionSize ||
           eyeStyle != oldPainter.eyeStyle ||
           dataModuleStyle != oldPainter.dataModuleStyle ||
           gradient != oldPainter.gradient;

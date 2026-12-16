@@ -34,6 +34,7 @@ class QrImageView extends StatefulWidget {
     this.constrainErrorBounds = true,
     this.gapless = true,
     this.embeddedImage,
+    this.embeddedWidget,
     this.embeddedImageStyle = const QrEmbeddedImageStyle(),
     this.semanticsLabel = 'qr code',
     this.eyeStyle = const QrEyeStyle(
@@ -44,9 +45,13 @@ class QrImageView extends StatefulWidget {
     ),
     this.embeddedImageEmitsError = false,
     this.gradient,
-  }) : assert(
-        QrVersions.isSupportedVersion(version),
-        'QR code version $version is not supported',
+  })  : assert(
+          QrVersions.isSupportedVersion(version),
+          'QR code version $version is not supported',
+        ),
+        assert(
+          embeddedImage == null || embeddedWidget == null,
+          'Cannot provide both embeddedImage and embeddedWidget',
         ),
         _data = data,
         _qrCode = null;
@@ -68,6 +73,7 @@ class QrImageView extends StatefulWidget {
     this.constrainErrorBounds = true,
     this.gapless = true,
     this.embeddedImage,
+    this.embeddedWidget,
     this.embeddedImageStyle = const QrEmbeddedImageStyle(),
     this.semanticsLabel = 'qr code',
     this.eyeStyle = const QrEyeStyle(
@@ -80,9 +86,13 @@ class QrImageView extends StatefulWidget {
     ),
     this.embeddedImageEmitsError = false,
     this.gradient,
-  }) : assert(
-        QrVersions.isSupportedVersion(version),
-        'QR code version $version is not supported',
+  })  : assert(
+          QrVersions.isSupportedVersion(version),
+          'QR code version $version is not supported',
+        ),
+        assert(
+          embeddedImage == null || embeddedWidget == null,
+          'Cannot provide both embeddedImage and embeddedWidget',
         ),
         _data = null,
         _qrCode = qr;
@@ -146,6 +156,16 @@ class QrImageView extends StatefulWidget {
   /// The image data to embed (as an overlay) in the QR code. The image will
   /// be added to the center of the QR code.
   final ImageProvider? embeddedImage;
+
+  /// A custom widget to embed as a centered overlay in the QR code instead of
+  /// [embeddedImage].
+  ///
+  /// Cannot be provided together with [embeddedImage]. Use
+  /// [embeddedImageStyle] to configure its size (defaults to 25% of the QR
+  /// area), clean cutout ([QrEmbeddedImageStyle.safeArea] and
+  /// [QrEmbeddedImageStyle.safeAreaPadding]), background shape, and clipping
+  /// ([QrEmbeddedImageStyle.clipShape]).
+  final Widget? embeddedWidget;
 
   /// Styling options for the image overlay.
   final QrEmbeddedImageStyle embeddedImageStyle;
@@ -211,25 +231,66 @@ class _QrImageViewState extends State<QrImageView> {
                 debugPrint('snapshot error: ${snapshot.error}');
                 return widget.embeddedImageEmitsError
                     ? _errorWidget(context, constraints, snapshot.error)
-                    : _qrWidget(null, widgetSize);
+                    : _qrWidget(context, null, widgetSize);
               }
               if (snapshot.hasData) {
                 debugPrint('loaded image');
                 final loadedImage = snapshot.data;
-                return _qrWidget(loadedImage, widgetSize);
+                return _qrWidget(context, loadedImage, widgetSize);
               } else {
                 return Container();
               }
             },
           );
         } else {
-          return _qrWidget(null, widgetSize);
+          return _qrWidget(context, null, widgetSize);
         }
       },
     );
   }
 
-  Widget _qrWidget(ui.Image? image, double edgeLength) {
+  Size _resolveEmbeddedWidgetSize(Size paintSize) {
+    final requested = widget.embeddedImageStyle.size;
+    if (requested != null && !requested.isEmpty) {
+      return requested;
+    }
+    if (requested != null && requested.longestSide > 0) {
+      return Size.square(requested.longestSide);
+    }
+    return Size.square(0.25 * paintSize.shortestSide);
+  }
+
+  Widget _clipEmbeddedWidget(Widget child) {
+    switch (widget.embeddedImageStyle.clipShape) {
+      case EmbeddedImageShape.circle:
+        return ClipOval(child: child);
+      case EmbeddedImageShape.square:
+        final radius = widget.embeddedImageStyle.borderRadius;
+        if (radius > 0) {
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(radius),
+            child: child,
+          );
+        }
+        return ClipRect(child: child);
+      case EmbeddedImageShape.none:
+        return child;
+    }
+  }
+
+  Widget _qrWidget(BuildContext context, ui.Image? image, double edgeLength) {
+    Size? exclusionSize;
+    if (widget.embeddedWidget != null) {
+      final resolvedPadding = widget.padding.resolve(
+        Directionality.maybeOf(context),
+      );
+      final paintWidth =
+          (edgeLength - resolvedPadding.horizontal).clamp(0.0, double.infinity);
+      final paintHeight =
+          (edgeLength - resolvedPadding.vertical).clamp(0.0, double.infinity);
+      exclusionSize = _resolveEmbeddedWidgetSize(Size(paintWidth, paintHeight));
+    }
+
     final painter = QrPainter.withQr(
       qr: _qr!,
       // ignore: deprecated_member_use_from_same_package
@@ -238,16 +299,36 @@ class _QrImageViewState extends State<QrImageView> {
       gapless: widget.gapless,
       embeddedImageStyle: widget.embeddedImageStyle,
       embeddedImage: image,
+      embeddedExclusionSize: exclusionSize,
       eyeStyle: widget.eyeStyle,
       dataModuleStyle: widget.dataModuleStyle,
       gradient: widget.gradient,
     );
+
+    final Widget contentChild;
+    if (widget.embeddedWidget != null) {
+      contentChild = Stack(
+        alignment: Alignment.center,
+        children: <Widget>[
+          Positioned.fill(child: CustomPaint(painter: painter)),
+          SizedBox.fromSize(
+            size: exclusionSize,
+            child: _clipEmbeddedWidget(
+              Center(child: widget.embeddedWidget),
+            ),
+          ),
+        ],
+      );
+    } else {
+      contentChild = CustomPaint(painter: painter);
+    }
+
     return _QrContentView(
       edgeLength: edgeLength,
       backgroundColor: widget.backgroundColor,
       padding: widget.padding,
       semanticsLabel: widget.semanticsLabel,
-      child: CustomPaint(painter: painter),
+      child: contentChild,
     );
   }
 
