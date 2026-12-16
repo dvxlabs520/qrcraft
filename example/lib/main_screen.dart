@@ -1,129 +1,174 @@
 /*
- * QR.Flutter
  * Copyright (c) 2019 the QR.Flutter authors.
+ * Copyright (c) 2026 DvxLabs.
  * See LICENSE for distribution and usage details.
  */
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:qrcraft/qrcraft.dart';
 
-/// This is the screen that you'll see when the app starts
+import 'samples.dart';
+
+/// Compares six ways to display the same content.
 class MainScreen extends StatefulWidget {
+  /// Creates a gallery with editable text.
+  const MainScreen({super.key});
+
   @override
   State<MainScreen> createState() => _MainScreenState();
 }
 
 class _MainScreenState extends State<MainScreen> {
+  Sample _sample = Sample.gradient;
+  String _text = destination;
+  bool _exporting = false;
+  bool _tooLong = false;
+
+  void _update(String text) {
+    // Character counts alone cannot predict the encoded size of Unicode.
+    final result = QrValidator.validate(
+      data: text,
+      errorCorrectionLevel: QrErrorCorrectLevel.H,
+    );
+    setState(() {
+      _text = text;
+      _tooLong = !result.isValid;
+    });
+  }
+
+  Future<void> _preview(QrImageView view) async {
+    setState(() => _exporting = true);
+    try {
+      final png = await view.toPngBytes(pixelRatio: 3);
+      if (png == null) {
+        throw StateError('No PNG data');
+      }
+      if (!mounted) {
+        return;
+      }
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          scrollable: true,
+          title: const Text('PNG preview'),
+          content: Image.memory(png, semanticLabel: view.semanticsLabel),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+    } on Object {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not create the PNG.')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _exporting = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    const String message =
-        // ignore: lines_longer_than_80_chars
-        'Hey this is a QR code. Change this value in the main_screen.dart file.';
-
-    /*final qrFutureBuilder = FutureBuilder<ui.Image>(
-      future: _loadOverlayImage(),
-      builder: (ctx, snapshot) {
-        final size = 280.0;
-        if (!snapshot.hasData) {
-          return Container(width: size, height: size);
-        }
-        return CustomPaint(
-          size: Size.square(size),
-          painter: QrPainter(
-            data: message,
-            version: QrVersions.auto,
-            gapless: true,
-            eyeStyle: const QrEyeStyle(
-              eyeShape: QrEyeShape.square,
-              //color: Color(0xff128760),
-              borderRadius: 10,
-            ),
-            dataModuleStyle: const QrDataModuleStyle(
-              dataModuleShape: QrDataModuleShape.square,
-              //color: Color(0xff1a5441),
-              borderRadius: 5,
-            ),
-            // size: 320.0,
-            embeddedImage: snapshot.data,
-            embeddedImageStyle: QrEmbeddedImageStyle(
-              size: Size.square(50),
-              safeArea: true,
-              safeAreaMultiplier: 1.1,
-            ),
-          ),
-        );
-      },
-    );
-
-    return qrFutureBuilder;*/
-
-    return Material(
-      color: Colors.white,
-      child: SafeArea(
-        top: true,
-        bottom: true,
-        child: Container(
-          child: Column(
-            children: <Widget>[
-              Expanded(
-                child: Center(
-                  child: Container(
-                    width: 280,
-                    child: QrImageView(
-                      data: message,
-                      version: QrVersions.auto,
-                      gradient: LinearGradient(
-                        begin: Alignment.bottomLeft,
-                        end: Alignment.topRight,
-                        colors: [Color(0xff289f70), Color(0xff134b38)],
-                      ),
-                      /*gradient: LinearGradient(
-                        begin: Alignment.bottomLeft,
-                        end: Alignment.topRight,
-                        colors: [
-                          Color(0xffff0000),
-                          Color(0xffffa500),
-                          Color(0xffffff00),
-                          Color(0xff008000),
-                          Color(0xff0000ff),
-                          Color(0xff4b0082),
-                          Color(0xffee82ee),
-                        ],
-                      ),*/
-                      eyeStyle: const QrEyeStyle(
-                        eyeShape: QrEyeShape.square,
-                        color: Color(0xff128760),
-                        borderRadius: 10,
-                      ),
-                      dataModuleStyle: const QrDataModuleStyle(
-                        dataModuleShape: QrDataModuleShape.square,
-                        color: Color(0xff1a5441),
-                        borderRadius: 5,
-                        roundedOutsideCorners: true,
-                      ),
-                      embeddedImage: AssetImage('assets/images/4.0x/logo_yakka_transparent.png'),
-                      embeddedImageStyle: QrEmbeddedImageStyle(
-                        size: Size.square(40),
-                        color: Colors.white,
-                        safeArea: true,
-                        safeAreaMultiplier: 1.1,
-                        embeddedImageShape: EmbeddedImageShape.square,
-                        shapeColor: Color(0xff128760),
-                        borderRadius: 10,
+    final theme = Theme.of(context);
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      'qrcraft',
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: theme.colorScheme.primary,
                       ),
                     ),
                   ),
-                ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    initialValue: destination,
+                    decoration: InputDecoration(
+                      labelText: 'Text or URL',
+                      border: const OutlineInputBorder(),
+                      errorText: _tooLong ? 'Try a shorter message.' : null,
+                    ),
+                    maxLength: 80,
+                    autocorrect: false,
+                    onChanged: _update,
+                  ),
+                  const SizedBox(height: 8),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      return _gallery(constraints.constrainWidth(287));
+                    },
+                  ),
+                ],
               ),
-              Padding(
-                padding: EdgeInsets.symmetric(vertical: 20, horizontal: 40)
-                    .copyWith(bottom: 40),
-                child: Text(message),
-              ),
-            ],
+            ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _gallery(double side) {
+    final view = _tooLong || _text.trim().isEmpty
+        ? null
+        : _sample.view(_text, side);
+    return Column(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: SizedBox.square(
+            dimension: side,
+            child: view ??
+                const Center(
+                  child: Text('Enter a short text or URL.'),
+                ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          children: [
+            for (final sample in Sample.values)
+              ChoiceChip(
+                label: Text(sample.label),
+                selected: sample == _sample,
+                showCheckmark: true,
+                onSelected: (_) => setState(() => _sample = sample),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            _sample.description,
+            textAlign: TextAlign.center,
+          ),
+        ),
+        const SizedBox(height: 16),
+        FilledButton(
+          onPressed: _exporting || view == null || _sample == Sample.widget
+              ? null
+              : () => _preview(view),
+          child: const Text('Preview PNG'),
+        ),
+      ],
     );
   }
 }
