@@ -787,7 +787,6 @@ class QrPainter extends CustomPainter {
   }
 
   bool get _useCircularSafeArea =>
-      embeddedImageStyle.embeddedImageShape == EmbeddedImageShape.circle ||
       embeddedImageStyle.clipShape == EmbeddedImageShape.circle;
 
   Rect _computeSafeAreaRect(
