@@ -16,6 +16,10 @@ never merged. Thanks to their authors:
 | [#220](https://github.com/theyakka/qr.flutter/pull/220) | @khemmachattk | Removing the debug print. |
 | [#193](https://github.com/theyakka/qr.flutter/pull/193) | @muhammadsaddamnur | The idea of rounded eyes and data modules (#192). |
 | [#199](https://github.com/theyakka/qr.flutter/pull/199) | @xaldarof | The idea of an eye border radius (#192). |
+| [#231](https://github.com/theyakka/qr.flutter/pull/231) | @andrewse02 | `EdgeInsetsGeometry` for the padding of `QrImageView` (#230). |
+| [#173](https://github.com/theyakka/qr.flutter/pull/173) | @SeriousMonk | The clean area behind an embedded logo (#190, #232). |
+| [#133](https://github.com/theyakka/qr.flutter/pull/133) | @gibahjoe | The color of the eyeball, apart from the eye (`QrEyeballStyle`). |
+| [#188](https://github.com/theyakka/qr.flutter/pull/188) | @imrhk | The style of the eyeball, apart from the eye (`QrEyeballStyle`). |
 
 Where the code is not a copy of the pull request, it is written again for
 qrcraft following the same idea.

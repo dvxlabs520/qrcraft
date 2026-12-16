@@ -12,6 +12,14 @@
 - Remove the debug print "loaded image" (PR #220).
 - Add `QrEyePainter` and `QrDataModulePainter` to draw the eyes and the data modules with any shape (#224), with `QrEyeStyle.painter` and `QrDataModuleStyle.painter`. Ready to use shapes, with configurable rounded corners (#192): `QrEyePainter.square(borderRadius:)`, `QrEyePainter.circle()`, `QrDataModulePainter.square()`, `QrDataModulePainter.circle()` and `QrDataModulePainter.rounded(borderRadius:, joined:)`.
 - Add `QrImageView.fromBytes` and `QrValidator.validateBytes` to make codes from binary data (#206).
+- `QrImageView.padding` accepts any `EdgeInsetsGeometry` (#230, based on PR #231).
+- `emptyColor` works: `QrImageView.emptyColor` and `QrPainter.emptyColor` paint the light modules and the ring of the eyes (#210). The ring is now painted inside the frame for the round eyes too; before it was painted over it.
+- Add a clean area behind an embedded logo: `QrEmbeddedImageStyle.safeAreaPadding` (#190, #232, based on PR #173), and `QrEmbeddedImageStyle.clipShape` to show the logo in a circle or with rounded corners (#216).
+- Add `QrImageView.embeddedWidget` and `QrPainter.embeddedExclusionSize` to put any widget in the middle of the code (#167).
+- Add gradients that work with shaders: `QrDataModuleStyle.gradient` and `QrEyeStyle.gradient`; the gradient of the whole code (`gradient`) no longer paints over the background (#143).
+- Add `QrEyeStyle.eyeballStyle` (`QrEyeballStyle`): own color, gradient, shape and corner radius for the dot of the eyes (PR #133, PR #188).
+- Add `toImage`, `toImageData` and `toPngBytes` to `QrImageView` and `QrPainter`, and `QrExporter` to export a code without a widget (#225, #189, #170).
+- The shapes of `QrEyePainter` and `QrDataModulePainter` work with all of the above: gradients (`QrDataModuleGeometry.paint`, `QrEyeGeometry.framePaint` and `dotPaint`), the eyeball style, `emptyColor` and the clean area behind a logo.
 - New tests: the pictures are compared with the ones of `qr_flutter` 4.1.0 pixel by pixel, the codes are compared with the encoder of `zxing2`, and the pictures are read by a decoder.
 
 # 4.1.0
