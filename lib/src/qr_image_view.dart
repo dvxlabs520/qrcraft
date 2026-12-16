@@ -5,11 +5,14 @@
  */
 
 import 'dart:async';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
-import 'package:qr/qr.dart';
+import 'package:flutter/widgets.dart';
 
+import 'input_too_long_exception.dart';
+import 'qr_code.dart';
+import 'qr_error_correct_level.dart';
 import 'qr_painter.dart';
 import 'qr_versions.dart';
 import 'types.dart';
@@ -24,9 +27,9 @@ class QrImageView extends StatefulWidget {
     super.key,
     this.size,
     this.padding = const EdgeInsets.all(10.0),
-    this.backgroundColor = Colors.transparent,
+    this.backgroundColor = const Color(0x00000000),
     @Deprecated('use colors in eyeStyle and dataModuleStyle instead')
-    this.foregroundColor = Colors.black,
+    this.foregroundColor = const Color(0xFF000000),
     this.version = QrVersions.auto,
     this.errorCorrectionLevel = QrErrorCorrectLevel.L,
     this.errorStateBuilder,
@@ -48,18 +51,20 @@ class QrImageView extends StatefulWidget {
         'QR code version $version is not supported',
         ),
         _data = data,
+        _bytes = null,
         _qrCode = null;
 
-  /// Create a new QR code using the [QrCode] data and the passed options (or
-  /// using the default options).
-  QrImageView.withQr({
-    required QrCode qr,
+  /// Create a new QR code using binary [data] and the passed options (or
+  /// using the default options). The bytes are stored as they are, so any
+  /// content works (not only text).
+  QrImageView.fromBytes({
+    required Uint8List data,
     super.key,
     this.size,
     this.padding = const EdgeInsets.all(10.0),
-    this.backgroundColor = Colors.transparent,
+    this.backgroundColor = const Color(0x00000000),
     @Deprecated('use colors in eyeStyle and dataModuleStyle instead')
-    this.foregroundColor = Colors.black,
+    this.foregroundColor = const Color(0xFF000000),
     this.version = QrVersions.auto,
     this.errorCorrectionLevel = QrErrorCorrectLevel.L,
     this.errorStateBuilder,
@@ -70,11 +75,9 @@ class QrImageView extends StatefulWidget {
     this.semanticsLabel = 'qr code',
     this.eyeStyle = const QrEyeStyle(
       eyeShape: QrEyeShape.square,
-      color: Colors.black,
     ),
     this.dataModuleStyle = const QrDataModuleStyle(
       dataModuleShape: QrDataModuleShape.square,
-      color: Colors.black,
     ),
     this.embeddedImageEmitsError = false,
     this.gradient,
@@ -83,10 +86,50 @@ class QrImageView extends StatefulWidget {
         'QR code version $version is not supported',
         ),
         _data = null,
+        _bytes = data,
+        _qrCode = null;
+
+  /// Create a new QR code using the [QrCode] data and the passed options (or
+  /// using the default options).
+  QrImageView.withQr({
+    required QrCode qr,
+    super.key,
+    this.size,
+    this.padding = const EdgeInsets.all(10.0),
+    this.backgroundColor = const Color(0x00000000),
+    @Deprecated('use colors in eyeStyle and dataModuleStyle instead')
+    this.foregroundColor = const Color(0xFF000000),
+    this.version = QrVersions.auto,
+    this.errorCorrectionLevel = QrErrorCorrectLevel.L,
+    this.errorStateBuilder,
+    this.constrainErrorBounds = true,
+    this.gapless = true,
+    this.embeddedImage,
+    this.embeddedImageStyle = const QrEmbeddedImageStyle(),
+    this.semanticsLabel = 'qr code',
+    this.eyeStyle = const QrEyeStyle(
+      eyeShape: QrEyeShape.square,
+      color: Color(0xFF000000),
+    ),
+    this.dataModuleStyle = const QrDataModuleStyle(
+      dataModuleShape: QrDataModuleShape.square,
+      color: Color(0xFF000000),
+    ),
+    this.embeddedImageEmitsError = false,
+    this.gradient,
+  }) : assert(
+        QrVersions.isSupportedVersion(version),
+        'QR code version $version is not supported',
+        ),
+        _data = null,
+        _bytes = null,
         _qrCode = qr;
 
   // The data passed to the widget
   final String? _data;
+
+  // The binary data passed to the widget
+  final Uint8List? _bytes;
 
   // The QR code data passed to the widget
   final QrCode? _qrCode;
@@ -175,10 +218,19 @@ class _QrImageViewState extends State<QrImageView> {
         errorCorrectionLevel: widget.errorCorrectionLevel,
       );
       _qr = _validationResult.isValid ? _validationResult.qrCode : null;
+    } else if (widget._bytes != null) {
+      _validationResult = QrValidator.validateBytes(
+        data: widget._bytes!,
+        version: widget.version,
+        errorCorrectionLevel: widget.errorCorrectionLevel,
+      );
+      _qr = _validationResult.isValid ? _validationResult.qrCode : null;
     } else if (widget._qrCode != null) {
       _qr = widget._qrCode;
-      _validationResult =
-          QrValidationResult(status: QrValidationStatus.valid, qrCode: _qr);
+      _validationResult = _validatePrebuilt(widget._qrCode!);
+      if (!_validationResult.isValid) {
+        _qr = null;
+      }
     }
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -202,7 +254,6 @@ class _QrImageViewState extends State<QrImageView> {
                     : _qrWidget(null, widgetSize);
               }
               if (snapshot.hasData) {
-                debugPrint('loaded image');
                 final loadedImage = snapshot.data;
                 return _qrWidget(loadedImage, widgetSize);
               } else {
@@ -214,6 +265,24 @@ class _QrImageViewState extends State<QrImageView> {
           return _qrWidget(null, widgetSize);
         }
       },
+    );
+  }
+
+  /// A [QrCode] made by the caller can hold more data than fits in it. That is
+  /// only found when the modules are made, so do it here, where the error can
+  /// still be shown with [QrImageView.errorStateBuilder].
+  QrValidationResult _validatePrebuilt(QrCode qrCode) {
+    try {
+      QrImage(qrCode);
+    } on InputTooLongException catch (error) {
+      return QrValidationResult(
+        status: QrValidationStatus.contentTooLong,
+        error: error,
+      );
+    }
+    return QrValidationResult(
+      status: QrValidationStatus.valid,
+      qrCode: qrCode,
     );
   }
 

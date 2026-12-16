@@ -1,0 +1,93 @@
+// Copied by `tool/benchmark.sh` into a checkout of qrcraft and into a checkout
+// of the original package (qr_flutter 4.1.0), with PACKAGE replaced by the name
+// of the package, so that both run exactly the same code.
+//
+// It prints one line per measurement: name, median and 90th percentile, in
+// microseconds.
+
+import 'dart:ui' as ui;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:PACKAGE/PACKAGE.dart';
+
+String _text(int length) =>
+    List.generate(length, (i) => String.fromCharCode(97 + (i * 7 + 3) % 26))
+        .join();
+
+/// Runs [action] [iterations] times (after a warm-up) and prints the median
+/// and the 90th percentile of the time of one run.
+void _measure(String name, int iterations, void Function() action) {
+  for (var i = 0; i < iterations ~/ 5 + 5; i++) {
+    action();
+  }
+  final times = <int>[];
+  final stopwatch = Stopwatch();
+  for (var i = 0; i < iterations; i++) {
+    stopwatch
+      ..reset()
+      ..start();
+    action();
+    stopwatch.stop();
+    times.add(stopwatch.elapsedMicroseconds);
+  }
+  times.sort();
+  // ignore: avoid_print
+  print('BENCH,$name,${times[times.length ~/ 2]},'
+      '${times[(times.length * 0.9).floor()]}');
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  test('benchmark', () {
+    // The original package declares an old Dart language version, so this file
+    // avoids records and other new syntax.
+    // name, characters, iterations
+    final cases = <List<Object>>[
+      ['short_30_chars', 30, 400],
+      ['medium_300_chars', 300, 100],
+      ['large_1000_chars', 1000, 30],
+    ];
+    for (final entry in cases) {
+      final name = entry[0] as String;
+      final length = entry[1] as int;
+      final iterations = entry[2] as int;
+      final data = _text(length);
+      // Make the code and read every module (what painting needs).
+      _measure('generate_$name', iterations, () {
+        final qr = QrValidator.validate(data: data).qrCode!;
+        final image = QrImage(qr);
+        var dark = 0;
+        for (var r = 0; r < image.moduleCount; r++) {
+          for (var c = 0; c < image.moduleCount; c++) {
+            if (image.isDark(r, c)) {
+              dark++;
+            }
+          }
+        }
+        if (dark == 0) {
+          throw StateError('empty code');
+        }
+      });
+
+      // Record the drawing commands of a code that is already made.
+      final painter = QrPainter(data: data, version: QrVersions.auto);
+      _measure('paint_$name', iterations, () {
+        painter.toPicture(400).dispose();
+      });
+      final circles = QrPainter(
+        data: data,
+        version: QrVersions.auto,
+        gapless: false,
+        eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.circle),
+        dataModuleStyle: const QrDataModuleStyle(
+          dataModuleShape: QrDataModuleShape.circle,
+        ),
+      );
+      _measure('paint_circles_$name', iterations, () {
+        circles.toPicture(400).dispose();
+      });
+    }
+    // Keep the import used on every Flutter version.
+    expect(ui.PictureRecorder, isNotNull);
+  });
+}

@@ -6,15 +6,21 @@
 
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qrcraft/qrcraft.dart';
+
+import 'support/app.dart';
+
+const _green = Color(0xFF4CAF50);
+const _blue = Color(0xFF2196F3);
+const _red = Color(0xFFF44336);
 
 void main() {
   testWidgets('QrImageView generates correct image', (
     tester,
   ) async {
-    final qrImage = MaterialApp(
+    final qrImage = TestApp(
       home: Center(
         child: RepaintBoundary(
           child: QrImageView(
@@ -36,7 +42,7 @@ void main() {
   testWidgets(
     'QrImageView generates correct image with eye style',
     (tester) async {
-      final qrImage = MaterialApp(
+      final qrImage = TestApp(
         home: Center(
           child: RepaintBoundary(
             child: QrImageView(
@@ -46,7 +52,7 @@ void main() {
               errorCorrectionLevel: QrErrorCorrectLevel.L,
               eyeStyle: const QrEyeStyle(
                 eyeShape: QrEyeShape.circle,
-                color: Colors.green,
+                color: _green,
               ),
             ),
           ),
@@ -63,7 +69,7 @@ void main() {
   testWidgets(
     'QrImageView generates correct image with data module style',
     (tester) async {
-      final qrImage = MaterialApp(
+      final qrImage = TestApp(
         home: Center(
           child: RepaintBoundary(
             child: QrImageView(
@@ -73,7 +79,7 @@ void main() {
               errorCorrectionLevel: QrErrorCorrectLevel.L,
               dataModuleStyle: const QrDataModuleStyle(
                 dataModuleShape: QrDataModuleShape.circle,
-                color: Colors.blue,
+                color: _blue,
               ),
             ),
           ),
@@ -90,7 +96,7 @@ void main() {
   testWidgets(
     'QrImageView generates correct image with eye and data module sytle',
     (tester) async {
-      final qrImage = MaterialApp(
+      final qrImage = TestApp(
         home: Center(
           child: RepaintBoundary(
             child: QrImageView(
@@ -100,11 +106,11 @@ void main() {
               errorCorrectionLevel: QrErrorCorrectLevel.L,
               eyeStyle: const QrEyeStyle(
                 eyeShape: QrEyeShape.circle,
-                color: Colors.green,
+                color: _green,
               ),
               dataModuleStyle: const QrDataModuleStyle(
                 dataModuleShape: QrDataModuleShape.circle,
-                color: Colors.blue,
+                color: _blue,
               ),
             ),
           ),
@@ -124,7 +130,7 @@ void main() {
     'QrImageView does not apply eye and data module color when foreground '
     'color is also specified',
     (tester) async {
-      final qrImage = MaterialApp(
+      final qrImage = TestApp(
         home: Center(
           child: RepaintBoundary(
             child: QrImageView(
@@ -132,15 +138,15 @@ void main() {
               version: QrVersions.auto,
               gapless: true,
               // ignore: deprecated_member_use_from_same_package
-              foregroundColor: Colors.red,
+              foregroundColor: _red,
               errorCorrectionLevel: QrErrorCorrectLevel.L,
               eyeStyle: const QrEyeStyle(
                 eyeShape: QrEyeShape.circle,
-                color: Colors.green,
+                color: _green,
               ),
               dataModuleStyle: const QrDataModuleStyle(
                 dataModuleShape: QrDataModuleShape.circle,
-                color: Colors.blue,
+                color: _blue,
               ),
             ),
           ),
@@ -159,7 +165,7 @@ void main() {
     (tester) async {
       await pumpWidgetWithImages(
         tester,
-        MaterialApp(
+        TestApp(
           home: Center(
             child: RepaintBoundary(
               child: QrImageView(
@@ -213,6 +219,6 @@ Future<void> pumpWidgetWithImages(
 Widget buildTestableWidget(Widget widget) {
   return MediaQuery(
     data: const MediaQueryData(),
-    child: MaterialApp(home: widget),
+    child: TestApp(home: widget),
   );
 }
