@@ -2,7 +2,7 @@ name: qrcraft
 description: >
   A maintained, drop-in compatible successor of qr_flutter for rendering QR
   codes in Flutter via a widget or custom painter.
-version: 4.1.0
+version: 1.0.0
 publish_to: none
 
 environment:

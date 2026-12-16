@@ -1,4 +1,5 @@
-# Unreleased
+# 1.0.0
+- First release of qrcraft.
 - Based on `qr_flutter` 4.1.0. Moving from `qr_flutter` only needs the import to change, from `package:qr_flutter/qr_flutter.dart` to `package:qrcraft/qrcraft.dart`.
 - Use `qr` `^4.0.1` (from `^3.0.1`). The public API of `qr_flutter` 4.1.0 is kept: `QrCode`, `QrImage`, `QrErrorCorrectLevel` (as numbers) and `InputTooLongException` look as they did, and the codes are the same (checked against an independent encoder for every version and level).
 - Require Dart `^3.13.0` and Flutter `>=3.47.0`, which `qr` 4.0.1 needs.
