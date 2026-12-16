@@ -47,31 +47,33 @@ Run `flutter pub get` in your app.
 
 ## Migrating from qr_flutter
 
-Replace the dependency as above. For typical `QrImageView` usage, the only
-Dart change is the import:
+Replace the dependency as above and change the import:
 
 ```diff
 -import 'package:qr_flutter/qr_flutter.dart';
 +import 'package:qrcraft/qrcraft.dart';
 ```
 
-Check these differences if you use the lower-level API:
+For most code that is all. Some things in the API and in the pictures changed,
+so check these if they apply to you:
 
 - `QrBitBuffer` is no longer exported.
-- `QrImageView.padding` now has type `EdgeInsetsGeometry`. Existing
-  `EdgeInsets` values still work. To read a physical side, use
-  `view.padding.resolve(Directionality.of(context)).left`.
-- `QrCode.fromData` and `QrCode.fromUint8List` can throw
-  `InputTooLongException` during construction. Catch it around code creation
-  as well as rendering. The `providedInput` and `inputLimit` bit counts can
-  differ from 4.1.0. In particular, fixed-version byte inputs use data bits
-  without headers. Use `QrValidator` instead of comparing exception text.
-- `QrImage.qrModules` and `dataCache` are gone. Use `moduleCount` and
+- `InputTooLongException` is thrown when the code is made
+  (`QrCode.fromData`, `QrCode.fromUint8List`, `QrPainter.withQr`), and its `providedInput` and `inputLimit` are bits of
+  data without headers, so they differ from 4.1.0. Use `QrValidator` instead
+  of comparing the text of the exception.
+- `QrValidator.validate` and `validateBytes` return `contentTooLong` when the
+  data does not fit (4.1.0 answered `valid`).
+- `QrImageView.padding` and `QrEmbeddedImageStyle.safeAreaPadding` are
+  `EdgeInsetsGeometry`. Existing `EdgeInsets` values still work. To read a
+  physical side, use `padding.resolve(Directionality.of(context)).left`.
+- `QrImage.qrModules` and `QrCode.dataCache` are gone. Use `moduleCount` and
   `isDark(row, column)` to read the grid.
+- `emptyColor` now paints the light modules and the ring of the eyes.
+- Pictures can differ at the edges of the modules (the module size is no longer
+  rounded), and a code in an area that is not square is now centred.
 
-If you compare screenshots, fractional cell sizes can change edge pixels.
-An explicit `emptyColor` now paints light cells and the gaps inside the
-corner markers. See the [changelog](CHANGELOG.md) for details.
+See the [changelog](CHANGELOG.md) for the full list.
 
 ## Show a QR code
 
