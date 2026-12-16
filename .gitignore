@@ -12,3 +12,6 @@ packages
 .dart_tool
 pubspec.lock
 .temp
+# qrcraft
+test/failures/
+example/ios/Flutter/ephemeral/
