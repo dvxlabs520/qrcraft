@@ -1,9 +1,28 @@
-<img src="https://storage.googleapis.com/product-logos/logo_qr_flutter.png" align="center" width="200">
+# qrcraft gallery
 
-This is the example project for the QR.Flutter library. It contains a simple example that you can modify / tweak to test the various options that the `qr_flutter` library exposes.
+Edit the text or URL and switch between six styles. **Preview PNG** renders
+a PNG in memory at three times the display size. The preview does not save a
+file. The **Widget** sample disables the button because off-screen export
+omits live widgets.
 
-# Running the app
+- [Sample configurations](lib/samples.dart) include a custom painter, a
+  circular image with a cutout and a byte payload.
+- [Gallery screen](lib/main_screen.dart) shows how to preview a PNG, label
+  the QR for screen readers and keep the original text accessible.
 
-Simply run `flutter run` or open the project in your IDE of choice and give it a run!
+From this directory, check the example with:
 
-Have fun!
+```sh
+flutter analyze
+flutter test
+```
+
+To regenerate the [README images](../doc/gallery), run the following commands
+in order. The first draws the compass asset. The second exports three QR
+codes, checks the white margins and decodes each PNG at full size and at
+the README preview width before writing it.
+
+```sh
+flutter test tool/compass_test.dart
+flutter test tool/gallery_test.dart
+```

@@ -1,25 +1,25 @@
 name: example
-description: >
-  The QR.Flutter example app.
+description: A gallery of QR styles and PNG exports with qrcraft.
 version: 2.0.0
-homepage: https://github.com/lukef/qr.flutter
 publish_to: none
 
 environment:
-  sdk: '>=2.19.6 <3.0.0'
-  flutter: ">=3.7.0"
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.14.0
   qrcraft:
     path: ../
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  zxing2: ^0.2.4
 
 flutter:
-  uses-material-design: false
+  uses-material-design: true
   assets:
-    - assets/images/4.0x/
+    - assets/compass.png
