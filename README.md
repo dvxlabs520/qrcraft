@@ -216,16 +216,55 @@ class InsetModule extends QrDataModulePainter {
   void paint(Canvas canvas, QrDataModuleGeometry module) {
     canvas.drawRect(
       module.bounds.deflate(module.bounds.width * 0.1),
-      Paint()..color = module.color,
+      module.paint,
     );
   }
 }
 ```
 
-`QrDataModuleGeometry` tells you where the module is, its color and, with
-`isDarkAt`, whether its neighbours are dark. `QrEyeGeometry` tells you where the
-eye is, the size of a module and the colors of the frame and the dot. Keep
-enough contrast and a closed frame so that the code stays readable.
+`QrDataModuleGeometry` tells you where the module is, how to paint it
+(`paint`, with the color or the gradient) and, with `isDarkAt`, whether its
+neighbours are dark. `QrEyeGeometry` tells you where the eye is, the size of a
+module and how to paint the frame (`framePaint`), the ring (`gapPaint`) and the
+dot (`dotPaint`). Keep enough contrast and a closed frame so that the code
+stays readable.
+
+Your shapes work with the rest of the options, as long as you paint with those
+paints:
+
+- `gradient`, `QrDataModuleStyle.gradient` and `QrEyeStyle.gradient` colour
+  the modules and the eyes of any shape.
+- `QrEyeStyle.eyeballStyle` gives the dot of the eye its own color, gradient,
+  shape and corner radius (the ready to use eyes follow all of them).
+- `emptyColor` fills the light modules with the shape of the painter, and the
+  ring of the eyes.
+- The clean area behind a logo (`QrEmbeddedImageStyle.safeArea`) is respected,
+  for the logo (`embeddedImage`) and for `embeddedWidget` alike.
+- `toImage`, `toPngBytes` and `QrExporter` draw the same picture as the widget.
+
+```dart
+QrImageView(
+  data: 'Everything together',
+  size: 320,
+  backgroundColor: Colors.white,
+  emptyColor: const Color(0xFFE8F5E9),
+  dataModuleStyle: const QrDataModuleStyle(
+    painter: QrDataModulePainter.rounded(borderRadius: 3),
+    gradient: LinearGradient(colors: [Color(0xFF0D2A4B), Color(0xFF004D40)]),
+  ),
+  eyeStyle: const QrEyeStyle(
+    painter: QrEyePainter.square(borderRadius: 10),
+    color: Color(0xFF0D2A4B),
+    eyeballStyle: QrEyeballStyle(color: Color(0xFF8E0000)),
+  ),
+  embeddedWidget: const FlutterLogo(size: 64),
+  embeddedImageStyle: const QrEmbeddedImageStyle(
+    size: Size.square(64),
+    safeArea: true,
+    clipShape: EmbeddedImageShape.circle,
+  ),
+)
+```
 
 A QR code from binary data (not only text):
 
@@ -238,7 +277,9 @@ QrImageView.fromBytes(
 
 To paint a code in your own canvas, or to save it as an image, use
 `QrPainter`. `padding` leaves a margin around the code and `backgroundColor`
-fills the picture behind it:
+fills the picture behind it. (`toImage`, `toImageData` and `toPngBytes` also
+take their own `padding`, which can be an `EdgeInsetsGeometry`, and
+`backgroundColor`; use one or the other, as they add up.)
 
 ```dart
 final painter = QrPainter(
