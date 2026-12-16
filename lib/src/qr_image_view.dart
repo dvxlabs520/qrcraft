@@ -496,6 +496,7 @@ class _QrImageViewState extends State<QrImageView> {
       embeddedImageStyle: widget.embeddedImageStyle,
       embeddedImage: image,
       embeddedExclusionSize: exclusionSize,
+      textDirection: Directionality.maybeOf(context) ?? TextDirection.ltr,
       eyeStyle: widget.eyeStyle,
       dataModuleStyle: widget.dataModuleStyle,
       gradient: widget.gradient,

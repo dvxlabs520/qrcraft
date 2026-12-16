@@ -304,9 +304,11 @@ class QrEmbeddedImageStyle {
 
   /// Extra margin in logical pixels added around the scaled [safeArea] cutout.
   ///
-  /// Defaults to [EdgeInsets.zero]. Only takes effect when [safeArea] is
-  /// `true`.
-  final EdgeInsets safeAreaPadding;
+  /// Accepts any [EdgeInsetsGeometry], including [EdgeInsetsDirectional],
+  /// which is resolved using the painter's [TextDirection] (or the ambient
+  /// [Directionality] in `QrImageView`). Defaults to [EdgeInsets.zero]. Only
+  /// takes effect when [safeArea] is `true`.
+  final EdgeInsetsGeometry safeAreaPadding;
 
   /// Optional background shape drawn behind the embedded image.
   ///

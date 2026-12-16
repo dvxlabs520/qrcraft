@@ -41,6 +41,7 @@ class QrPainter extends CustomPainter {
     this.embeddedImage,
     this.embeddedImageStyle = const QrEmbeddedImageStyle(),
     this.embeddedExclusionSize,
+    this.textDirection = TextDirection.ltr,
     this.eyeStyle = const QrEyeStyle(),
     this.dataModuleStyle = const QrDataModuleStyle(),
     this.gradient,
@@ -66,6 +67,7 @@ class QrPainter extends CustomPainter {
     this.embeddedImage,
     this.embeddedImageStyle = const QrEmbeddedImageStyle(),
     this.embeddedExclusionSize,
+    this.textDirection = TextDirection.ltr,
     this.eyeStyle = const QrEyeStyle(),
     this.dataModuleStyle = const QrDataModuleStyle(),
     this.gradient,
@@ -114,6 +116,10 @@ class QrPainter extends CustomPainter {
   /// and background shape when [embeddedImage] is `null`.
   final Size? embeddedExclusionSize;
 
+  /// The [TextDirection] used to resolve directional padding such as
+  /// [QrEmbeddedImageStyle.safeAreaPadding]. Defaults to [TextDirection.ltr].
+  final TextDirection textDirection;
+
   /// Styling option for QR Eye ball and frame.
   final QrEyeStyle eyeStyle;
 
@@ -160,6 +166,8 @@ class QrPainter extends CustomPainter {
   final Paint _eyeGapPaint = Paint()..style = PaintingStyle.fill;
   final Paint _customDarkModulePaint = Paint()..style = PaintingStyle.fill;
   final Paint _customLightModulePaint = Paint()..style = PaintingStyle.fill;
+
+  TextDirection? _exportTextDirection;
 
   static QrCode _validatedQr(String data, int version, int level) {
     if (!QrVersions.isSupportedVersion(version)) {
@@ -794,17 +802,20 @@ class QrPainter extends CustomPainter {
     Size overlaySize,
     QrEmbeddedImageStyle style,
   ) {
+    final resolvedPadding = style.safeAreaPadding.resolve(
+      _exportTextDirection ?? textDirection,
+    );
     final scaledWidth = overlaySize.width * style.safeAreaMultiplier;
     final scaledHeight = overlaySize.height * style.safeAreaMultiplier;
     final left =
-        (canvasSize.width - scaledWidth) / 2.0 - style.safeAreaPadding.left;
+        (canvasSize.width - scaledWidth) / 2.0 - resolvedPadding.left;
     final top =
-        (canvasSize.height - scaledHeight) / 2.0 - style.safeAreaPadding.top;
+        (canvasSize.height - scaledHeight) / 2.0 - resolvedPadding.top;
     return Rect.fromLTWH(
       left,
       top,
-      scaledWidth + style.safeAreaPadding.horizontal,
-      scaledHeight + style.safeAreaPadding.vertical,
+      scaledWidth + resolvedPadding.horizontal,
+      scaledHeight + resolvedPadding.vertical,
     );
   }
 
@@ -1149,6 +1160,7 @@ class QrPainter extends CustomPainter {
           embeddedImage != oldPainter.embeddedImage ||
           embeddedImageStyle != oldPainter.embeddedImageStyle ||
           embeddedExclusionSize != oldPainter.embeddedExclusionSize ||
+          textDirection != oldPainter.textDirection ||
           eyeStyle != oldPainter.eyeStyle ||
           dataModuleStyle != oldPainter.dataModuleStyle;
     }
@@ -1189,13 +1201,19 @@ class QrPainter extends CustomPainter {
         Paint()..color = backgroundColor,
       );
     }
-    if (resolvedPadding != EdgeInsets.zero) {
-      canvas.save();
-      canvas.translate(resolvedPadding.left, resolvedPadding.top);
-      paint(canvas, Size(paintWidth, paintHeight));
-      canvas.restore();
-    } else {
-      paint(canvas, Size(size, size));
+    final previousDirection = _exportTextDirection;
+    _exportTextDirection = textDirection;
+    try {
+      if (resolvedPadding != EdgeInsets.zero) {
+        canvas.save();
+        canvas.translate(resolvedPadding.left, resolvedPadding.top);
+        paint(canvas, Size(paintWidth, paintHeight));
+        canvas.restore();
+      } else {
+        paint(canvas, Size(size, size));
+      }
+    } finally {
+      _exportTextDirection = previousDirection;
     }
     return recorder.endRecording();
   }
