@@ -130,6 +130,10 @@ class QrPainter extends CustomPainter {
   /// The margin, in logical pixels, that is left empty around the code on every
   /// side. The code is made smaller to leave this room, so the painter never
   /// paints outside of the area it is given.
+  ///
+  /// This is not the `padding` of [toPicture], [toImage], [toImageData] and
+  /// [toPngBytes]: those leave a margin around the area the painter paints in,
+  /// so when both are used the two margins add up.
   final double padding;
 
   /// The color that fills the whole area of the painter (including the

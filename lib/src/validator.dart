@@ -19,6 +19,15 @@ class QrValidator {
   /// Attempt to parse / generate the QR code data and check for any errors. The
   /// resulting [QrValidationResult] object will hold the status of the QR code
   /// as well as the generated QR code data.
+  ///
+  /// If the data does not fit (in [version] with [errorCorrectionLevel], or in
+  /// any version when it is [QrVersions.auto]) the status is
+  /// [QrValidationStatus.contentTooLong], [QrValidationResult.error] is an
+  /// [InputTooLongException] and there is no code. `qr_flutter` 4.1.0 gave the
+  /// status `valid` and a code that could not be painted.
+  ///
+  /// A [version] that is not [QrVersions.auto] or between 1 and 40 throws a
+  /// [RangeError], it is not reported in the result.
   static QrValidationResult validate({
     required String data,
     int version = QrVersions.auto,
@@ -37,7 +46,7 @@ class QrValidator {
 
   /// The same as [validate], for binary [data]. The bytes are stored as they
   /// are, with no text encoding, so any content can be used (upstream issue
-  /// #206).
+  /// #206). The result is the same as [validate]'s when the data does not fit.
   static QrValidationResult validateBytes({
     required Uint8List data,
     int version = QrVersions.auto,
@@ -113,7 +122,8 @@ enum QrValidationStatus {
   valid,
 
   /// The QR code data is too long for the provided version + error check
-  /// configuration or too long to be contained in a QR code.
+  /// configuration or too long to be contained in a QR code. The
+  /// [QrValidationResult.error] is an [InputTooLongException].
   contentTooLong,
 
   /// An unknown / unexpected error occurred when we tried to validate the QR
