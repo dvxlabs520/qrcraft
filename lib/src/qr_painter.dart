@@ -5,9 +5,9 @@
  */
 
 import 'dart:async';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:qr/qr.dart';
 
@@ -967,26 +967,129 @@ class QrPainter extends CustomPainter {
     return true;
   }
 
-  /// Returns a [ui.Picture] object containing the QR code data.
-  ui.Picture toPicture(double size) {
+  /// Returns a [ui.Picture] object containing the rendered QR code.
+  ///
+  /// Optionally fills [backgroundColor], applies [padding] (resolved using
+  /// [textDirection]), and scales the drawing by [pixelRatio].
+  ui.Picture toPicture(
+    double size, {
+    Color? backgroundColor,
+    EdgeInsetsGeometry padding = EdgeInsets.zero,
+    TextDirection textDirection = TextDirection.ltr,
+    double pixelRatio = 1.0,
+  }) {
+    assert(size > 0, 'size must be greater than 0');
+    assert(pixelRatio > 0, 'pixelRatio must be greater than 0');
+    final resolvedPadding = padding.resolve(textDirection);
+    final paintWidth = size - resolvedPadding.horizontal;
+    final paintHeight = size - resolvedPadding.vertical;
+    assert(
+      paintWidth > 0 && paintHeight > 0,
+      'size must be larger than the horizontal and vertical padding',
+    );
+
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
-    paint(canvas, Size(size, size));
+    if (pixelRatio != 1.0) {
+      canvas.scale(pixelRatio, pixelRatio);
+    }
+    if (backgroundColor != null && backgroundColor.a > 0) {
+      canvas.drawRect(
+        Rect.fromLTWH(0, 0, size, size),
+        Paint()..color = backgroundColor,
+      );
+    }
+    if (resolvedPadding != EdgeInsets.zero) {
+      canvas.save();
+      canvas.translate(resolvedPadding.left, resolvedPadding.top);
+      paint(canvas, Size(paintWidth, paintHeight));
+      canvas.restore();
+    } else {
+      paint(canvas, Size(size, size));
+    }
     return recorder.endRecording();
   }
 
-  /// Returns the raw QR code [ui.Image] object.
-  Future<ui.Image> toImage(double size) {
-    return toPicture(size).toImage(size.toInt(), size.toInt());
+  /// Returns the rendered QR code as a [ui.Image].
+  ///
+  /// The resulting image dimensions are `size * pixelRatio` (rounded to the
+  /// nearest integer when [pixelRatio] is not `1.0`). Respects all configured
+  /// styles including gradients, [emptyColor], embedded logo,
+  /// [backgroundColor], and [padding]. The caller is responsible for calling
+  /// [ui.Image.dispose] on the returned image when done.
+  Future<ui.Image> toImage(
+    double size, {
+    Color? backgroundColor,
+    EdgeInsetsGeometry padding = EdgeInsets.zero,
+    TextDirection textDirection = TextDirection.ltr,
+    double pixelRatio = 1.0,
+  }) async {
+    final picture = toPicture(
+      size,
+      backgroundColor: backgroundColor,
+      padding: padding,
+      textDirection: textDirection,
+      pixelRatio: pixelRatio,
+    );
+    final pixelDimension =
+        pixelRatio == 1.0 ? size.toInt() : (size * pixelRatio).round();
+    try {
+      return await picture.toImage(pixelDimension, pixelDimension);
+    } finally {
+      picture.dispose();
+    }
   }
 
-  /// Returns the raw QR code image byte data.
+  /// Returns the rendered QR code encoded as [ByteData] in the requested
+  /// [format] (defaults to [ui.ImageByteFormat.png]).
+  ///
+  /// Respects all configured styles including gradients, [emptyColor], embedded
+  /// logo, [backgroundColor], [padding], and [pixelRatio].
   Future<ByteData?> toImageData(
     double size, {
     ui.ImageByteFormat format = ui.ImageByteFormat.png,
+    Color? backgroundColor,
+    EdgeInsetsGeometry padding = EdgeInsets.zero,
+    TextDirection textDirection = TextDirection.ltr,
+    double pixelRatio = 1.0,
   }) async {
-    final image = await toImage(size);
-    return image.toByteData(format: format);
+    final image = await toImage(
+      size,
+      backgroundColor: backgroundColor,
+      padding: padding,
+      textDirection: textDirection,
+      pixelRatio: pixelRatio,
+    );
+    try {
+      return await image.toByteData(format: format);
+    } finally {
+      image.dispose();
+    }
+  }
+
+  /// Returns the rendered QR code encoded as PNG bytes ([Uint8List]).
+  ///
+  /// Respects all configured styles including gradients, [emptyColor], embedded
+  /// logo, [backgroundColor], [padding], and [pixelRatio].
+  Future<Uint8List?> toPngBytes(
+    double size, {
+    Color? backgroundColor,
+    EdgeInsetsGeometry padding = EdgeInsets.zero,
+    TextDirection textDirection = TextDirection.ltr,
+    double pixelRatio = 1.0,
+  }) async {
+    final data = await toImageData(
+      size,
+      format: ui.ImageByteFormat.png,
+      backgroundColor: backgroundColor,
+      padding: padding,
+      textDirection: textDirection,
+      pixelRatio: pixelRatio,
+    );
+    if (data == null) {
+      return null;
+    }
+    return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
   }
 }
 

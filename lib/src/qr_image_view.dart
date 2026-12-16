@@ -5,11 +5,13 @@
  */
 
 import 'dart:async';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 import 'package:qr/qr.dart';
 
+import 'qr_exporter.dart';
 import 'qr_painter.dart';
 import 'qr_versions.dart';
 import 'types.dart';
@@ -186,6 +188,113 @@ class QrImageView extends StatefulWidget {
 
   /// Styling option for QR data module.
   final QrDataModuleStyle dataModuleStyle;
+
+  /// Exports this [QrImageView] configuration to a [ui.Image].
+  ///
+  /// Uses [size] if provided, otherwise falls back to [QrImageView.size].
+  /// Respects [backgroundColor], [padding], [emptyColor], [gradient],
+  /// [eyeStyle], [dataModuleStyle], [embeddedImage], and [embeddedImageStyle].
+  ///
+  /// Note: when [embeddedWidget] is set, off-screen export renders the QR
+  /// matrix (including the [QrEmbeddedImageStyle.safeArea] cutout if enabled)
+  /// without rasterizing the live widget tree. Wrap [QrImageView] in a
+  /// [RepaintBoundary] if you need to capture an interactive [embeddedWidget].
+  Future<ui.Image> toImage({
+    double? size,
+    double pixelRatio = 1.0,
+    TextDirection textDirection = TextDirection.ltr,
+    ImageConfiguration? imageConfiguration,
+  }) {
+    final effectiveSize = size ?? this.size;
+    if (effectiveSize == null || effectiveSize <= 0) {
+      throw ArgumentError(
+        'Provide a positive size parameter or set QrImageView.size.',
+      );
+    }
+    Size? exclusionSize;
+    if (embeddedWidget != null) {
+      final resolvedPadding = padding.resolve(textDirection);
+      final paintWidth = (effectiveSize - resolvedPadding.horizontal)
+          .clamp(0.0, double.infinity);
+      final paintHeight = (effectiveSize - resolvedPadding.vertical)
+          .clamp(0.0, double.infinity);
+      final requested = embeddedImageStyle.size;
+      if (requested != null && !requested.isEmpty) {
+        exclusionSize = requested;
+      } else if (requested != null && requested.longestSide > 0) {
+        exclusionSize = Size.square(requested.longestSide);
+      } else {
+        exclusionSize = Size.square(
+          0.25 * Size(paintWidth, paintHeight).shortestSide,
+        );
+      }
+    }
+    return QrExporter.toImage(
+      size: effectiveSize,
+      data: _data,
+      qr: _qrCode,
+      pixelRatio: pixelRatio,
+      version: version,
+      errorCorrectionLevel: errorCorrectionLevel,
+      backgroundColor: backgroundColor,
+      emptyColor: emptyColor ?? const Color(0x00ffffff),
+      padding: padding,
+      textDirection: textDirection,
+      gapless: gapless,
+      embeddedImageProvider: embeddedImage,
+      imageConfiguration: imageConfiguration,
+      embeddedImageStyle: embeddedImageStyle,
+      embeddedExclusionSize: exclusionSize,
+      eyeStyle: eyeStyle,
+      dataModuleStyle: dataModuleStyle,
+      gradient: gradient,
+      // ignore: deprecated_member_use_from_same_package
+      color: foregroundColor,
+    );
+  }
+
+  /// Exports this [QrImageView] configuration to [ByteData] in the given
+  /// [format] (defaults to [ui.ImageByteFormat.png]).
+  Future<ByteData?> toImageData({
+    double? size,
+    double pixelRatio = 1.0,
+    ui.ImageByteFormat format = ui.ImageByteFormat.png,
+    TextDirection textDirection = TextDirection.ltr,
+    ImageConfiguration? imageConfiguration,
+  }) async {
+    final image = await toImage(
+      size: size,
+      pixelRatio: pixelRatio,
+      textDirection: textDirection,
+      imageConfiguration: imageConfiguration,
+    );
+    try {
+      return await image.toByteData(format: format);
+    } finally {
+      image.dispose();
+    }
+  }
+
+  /// Exports this [QrImageView] configuration directly to PNG bytes
+  /// ([Uint8List]).
+  Future<Uint8List?> toPngBytes({
+    double? size,
+    double pixelRatio = 1.0,
+    TextDirection textDirection = TextDirection.ltr,
+    ImageConfiguration? imageConfiguration,
+  }) async {
+    final data = await toImageData(
+      size: size,
+      pixelRatio: pixelRatio,
+      format: ui.ImageByteFormat.png,
+      textDirection: textDirection,
+      imageConfiguration: imageConfiguration,
+    );
+    if (data == null) {
+      return null;
+    }
+    return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+  }
 
   @override
   State<QrImageView> createState() => _QrImageViewState();
