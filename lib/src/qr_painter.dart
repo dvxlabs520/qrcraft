@@ -219,8 +219,9 @@ class QrPainter extends CustomPainter {
 
     Size? embeddedImageSize;
     Offset? embeddedImagePosition;
-    Offset? safeAreaPosition;
     Rect? safeAreaRect;
+    final useCircularSafeArea =
+        embeddedImageStyle.embeddedImageShape == EmbeddedImageShape.circle;
     if (embeddedImage != null) {
       final originalSize = Size(
         embeddedImage!.width.toDouble(),
@@ -232,17 +233,11 @@ class QrPainter extends CustomPainter {
         (size.width - embeddedImageSize.width) / 2.0,
         (size.height - embeddedImageSize.height) / 2.0,
       );
-      if(embeddedImageStyle.safeArea) {
-        final safeAreaMultiplier = embeddedImageStyle.safeAreaMultiplier;
-        safeAreaPosition = Offset(
-          (size.width - embeddedImageSize.width * safeAreaMultiplier) / 2.0,
-          (size.height - embeddedImageSize.height * safeAreaMultiplier) / 2.0,
-        );
-        safeAreaRect = Rect.fromLTWH(
-          safeAreaPosition.dx,
-          safeAreaPosition.dy,
-          embeddedImageSize.width * safeAreaMultiplier,
-          embeddedImageSize.height * safeAreaMultiplier,
+      if (embeddedImageStyle.safeArea) {
+        safeAreaRect = _computeSafeAreaRect(
+          size,
+          embeddedImageSize,
+          embeddedImageStyle,
         );
       }
 
@@ -307,15 +302,34 @@ class QrPainter extends CustomPainter {
         if (!isDark && !hasEmptyColor && !isRoundedOutsideCorners) {
           continue;
         }
-        // paint a pixel
-        final squareRect = isDark
-            ? _createDataModuleRect(paintMetrics, x, y, gap)
-            : _createEmptyModuleRect(paintMetrics, x, y, gap);
-        // check safeArea
-        if (embeddedImageStyle.safeArea &&
-            safeAreaRect?.overlaps(squareRect) == true) {
+        // Check safe area against the un-tweaked module cell so gapless
+        // sub-pixel extensions do not asymmetrically clip neighboring modules.
+        final cellRect = _createModuleCellRect(paintMetrics, x, y, gap);
+        if (_isInSafeArea(
+          cellRect,
+          safeAreaRect,
+          circular: useCircularSafeArea,
+        )) {
           continue;
         }
+        // paint a pixel
+        final squareRect = isDark
+            ? _createDataModuleRect(
+                paintMetrics,
+                x,
+                y,
+                gap,
+                safeAreaRect: safeAreaRect,
+                circularSafeArea: useCircularSafeArea,
+              )
+            : _createEmptyModuleRect(
+                paintMetrics,
+                x,
+                y,
+                gap,
+                safeAreaRect: safeAreaRect,
+                circularSafeArea: useCircularSafeArea,
+              );
         if (!isDark) {
           if (hasEmptyColor) {
             switch (dataModuleStyle.dataModuleShape) {
@@ -506,22 +520,77 @@ class QrPainter extends CustomPainter {
     }
   }
 
-  bool _isDarkOnSide(int x, int y, Rect? safeAreaRect,
-      _PaintMetrics paintMetrics, num gap,) {
+  bool _isDarkOnSide(
+    int x,
+    int y,
+    Rect? safeAreaRect,
+    _PaintMetrics paintMetrics,
+    num gap,
+  ) {
     final maxIndexPixel = _qrImage.moduleCount - 1;
 
     final xIsContains = x >= 0 && x <= maxIndexPixel;
     final yIsContains = y >= 0 && y <= maxIndexPixel;
+    final circular =
+        embeddedImageStyle.embeddedImageShape == EmbeddedImageShape.circle;
 
     return xIsContains && yIsContains
-        ? _qrImage.isDark(y, x)
-        && !(safeAreaRect?.overlaps(
-            _createDataModuleRect(paintMetrics, x, y, gap))
-            ?? false)
+        ? _qrImage.isDark(y, x) &&
+            !_isInSafeArea(
+              _createModuleCellRect(paintMetrics, x, y, gap),
+              safeAreaRect,
+              circular: circular,
+            )
         : false;
   }
 
-  Rect _createDataModuleRect(
+  Rect _computeSafeAreaRect(
+    Size canvasSize,
+    Size overlaySize,
+    QrEmbeddedImageStyle style,
+  ) {
+    final scaledWidth = overlaySize.width * style.safeAreaMultiplier;
+    final scaledHeight = overlaySize.height * style.safeAreaMultiplier;
+    final left =
+        (canvasSize.width - scaledWidth) / 2.0 - style.safeAreaPadding.left;
+    final top =
+        (canvasSize.height - scaledHeight) / 2.0 - style.safeAreaPadding.top;
+    return Rect.fromLTWH(
+      left,
+      top,
+      scaledWidth + style.safeAreaPadding.horizontal,
+      scaledHeight + style.safeAreaPadding.vertical,
+    );
+  }
+
+  bool _isInSafeArea(
+    Rect cellRect,
+    Rect? safeAreaRect, {
+    bool circular = false,
+  }) {
+    if (safeAreaRect == null || safeAreaRect.isEmpty) {
+      return false;
+    }
+    if (!safeAreaRect.overlaps(cellRect)) {
+      return false;
+    }
+    if (!circular) {
+      return true;
+    }
+    final rx = safeAreaRect.width / 2.0;
+    final ry = safeAreaRect.height / 2.0;
+    if (rx <= 0 || ry <= 0) {
+      return false;
+    }
+    final center = safeAreaRect.center;
+    final closestX = center.dx.clamp(cellRect.left, cellRect.right);
+    final closestY = center.dy.clamp(cellRect.top, cellRect.bottom);
+    final dx = (closestX - center.dx) / rx;
+    final dy = (closestY - center.dy) / ry;
+    return (dx * dx + dy * dy) < 1.0;
+  }
+
+  Rect _createModuleCellRect(
     _PaintMetrics paintMetrics,
     int x,
     int y,
@@ -529,12 +598,42 @@ class QrPainter extends CustomPainter {
   ) {
     final left = paintMetrics.inset + (x * (paintMetrics.pixelSize + gap));
     final top = paintMetrics.inset + (y * (paintMetrics.pixelSize + gap));
+    return Rect.fromLTWH(
+      left,
+      top,
+      paintMetrics.pixelSize,
+      paintMetrics.pixelSize,
+    );
+  }
+
+  Rect _createDataModuleRect(
+    _PaintMetrics paintMetrics,
+    int x,
+    int y,
+    num gap, {
+    Rect? safeAreaRect,
+    bool circularSafeArea = false,
+  }) {
+    final left = paintMetrics.inset + (x * (paintMetrics.pixelSize + gap));
+    final top = paintMetrics.inset + (y * (paintMetrics.pixelSize + gap));
     var pixelHTweak = 0.0;
     var pixelVTweak = 0.0;
-    if (gapless && _hasAdjacentHorizontalPixel(x, y, _qr!.moduleCount)) {
+    if (gapless &&
+        _hasAdjacentHorizontalPixel(x, y, _qr!.moduleCount) &&
+        !_isInSafeArea(
+          _createModuleCellRect(paintMetrics, x + 1, y, gap),
+          safeAreaRect,
+          circular: circularSafeArea,
+        )) {
       pixelHTweak = 0.5;
     }
-    if (gapless && _hasAdjacentVerticalPixel(x, y, _qr!.moduleCount)) {
+    if (gapless &&
+        _hasAdjacentVerticalPixel(x, y, _qr!.moduleCount) &&
+        !_isInSafeArea(
+          _createModuleCellRect(paintMetrics, x, y + 1, gap),
+          safeAreaRect,
+          circular: circularSafeArea,
+        )) {
       pixelVTweak = 0.5;
     }
     return Rect.fromLTWH(
@@ -549,8 +648,10 @@ class QrPainter extends CustomPainter {
     _PaintMetrics paintMetrics,
     int x,
     int y,
-    num gap,
-  ) {
+    num gap, {
+    Rect? safeAreaRect,
+    bool circularSafeArea = false,
+  }) {
     final left = paintMetrics.inset + (x * (paintMetrics.pixelSize + gap));
     final top = paintMetrics.inset + (y * (paintMetrics.pixelSize + gap));
     var pixelHTweak = 0.0;
@@ -558,13 +659,23 @@ class QrPainter extends CustomPainter {
     if (gapless &&
         x + 1 < _qr!.moduleCount &&
         !_isFinderPatternPosition(x + 1, y) &&
-        !_qrImage.isDark(y, x + 1)) {
+        !_qrImage.isDark(y, x + 1) &&
+        !_isInSafeArea(
+          _createModuleCellRect(paintMetrics, x + 1, y, gap),
+          safeAreaRect,
+          circular: circularSafeArea,
+        )) {
       pixelHTweak = 0.5;
     }
     if (gapless &&
         y + 1 < _qr!.moduleCount &&
         !_isFinderPatternPosition(x, y + 1) &&
-        !_qrImage.isDark(y + 1, x)) {
+        !_qrImage.isDark(y + 1, x) &&
+        !_isInSafeArea(
+          _createModuleCellRect(paintMetrics, x, y + 1, gap),
+          safeAreaRect,
+          circular: circularSafeArea,
+        )) {
       pixelVTweak = 0.5;
     }
     return Rect.fromLTWH(

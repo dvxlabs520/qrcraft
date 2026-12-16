@@ -5,7 +5,6 @@
  */
 
 import 'package:flutter/widgets.dart';
-import 'dart:ui';
 
 
 /// Represents a specific element / part of a QR code. This is used to isolate
@@ -154,19 +153,23 @@ class QrDataModuleStyle {
   }
 }
 
-/// Styling options for any embedded image overlay
+/// Styling options for any embedded image or widget overlay.
 @immutable
 class QrEmbeddedImageStyle {
-  /// Create a new set of styling options.
+  /// Create a new set of styling options for an embedded overlay.
   const QrEmbeddedImageStyle({
     this.size,
     this.color,
     this.safeArea = false,
     this.safeAreaMultiplier = 1,
+    this.safeAreaPadding = EdgeInsets.zero,
     this.embeddedImageShape = EmbeddedImageShape.none,
     this.shapeColor,
     this.borderRadius = 0,
-  });
+  }) : assert(
+          safeAreaMultiplier >= 0,
+          'safeAreaMultiplier must be non-negative',
+        );
 
   /// The size of the image. If one dimension is zero then the other dimension
   /// will be used to scale the zero dimension based on the original image
@@ -176,32 +179,61 @@ class QrEmbeddedImageStyle {
   /// Color to tint the image.
   final Color? color;
 
-  /// Hide data modules behind embedded image.
-  /// Data modules are not displayed inside area
+  /// When `true`, data modules overlapping the embedded overlay's safe area
+  /// are not painted, creating a clean cutout behind the logo.
+  ///
+  /// When enabling this option, consider using error correction level `M`,
+  /// `Q`, or `H` so the QR code remains reliably scannable.
   final bool safeArea;
 
-  /// Safe area size multiplier.
+  /// Multiplier applied to the overlay dimensions to size the [safeArea]
+  /// cutout. Defaults to `1`.
   final double safeAreaMultiplier;
 
-  /// Shape background embedded image
+  /// Extra margin in logical pixels added around the scaled [safeArea] cutout.
+  ///
+  /// Defaults to [EdgeInsets.zero]. Only takes effect when [safeArea] is
+  /// `true`.
+  final EdgeInsets safeAreaPadding;
+
+  /// Optional background shape drawn behind the embedded image.
   final EmbeddedImageShape embeddedImageShape;
 
-  /// Border radius shape
+  /// Corner radius for [EmbeddedImageShape.square] backgrounds.
   final double borderRadius;
 
-  /// Color background
+  /// Fill color for [embeddedImageShape].
   final Color? shapeColor;
 
   /// Check to see if the style object has a non-null, non-zero size.
   bool get hasDefinedSize => size != null && size!.longestSide > 0;
 
   @override
-  int get hashCode => size.hashCode ^ color.hashCode;
+  int get hashCode => Object.hash(
+        size,
+        color,
+        safeArea,
+        safeAreaMultiplier,
+        safeAreaPadding,
+        embeddedImageShape,
+        shapeColor,
+        borderRadius,
+      );
 
   @override
   bool operator ==(Object other) {
+    if (identical(this, other)) {
+      return true;
+    }
     if (other is QrEmbeddedImageStyle) {
-      return size == other.size && color == other.color;
+      return size == other.size &&
+          color == other.color &&
+          safeArea == other.safeArea &&
+          safeAreaMultiplier == other.safeAreaMultiplier &&
+          safeAreaPadding == other.safeAreaPadding &&
+          embeddedImageShape == other.embeddedImageShape &&
+          shapeColor == other.shapeColor &&
+          borderRadius == other.borderRadius;
     }
     return false;
   }
