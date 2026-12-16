@@ -133,10 +133,8 @@ class _MainScreenState extends State<MainScreen> {
           borderRadius: BorderRadius.circular(20),
           child: SizedBox.square(
             dimension: side,
-            child: view ??
-                const Center(
-                  child: Text('Enter a short text or URL.'),
-                ),
+            child:
+                view ?? const Center(child: Text('Enter a short text or URL.')),
           ),
         ),
         const SizedBox(height: 16),
@@ -156,10 +154,7 @@ class _MainScreenState extends State<MainScreen> {
         const SizedBox(height: 8),
         Semantics(
           liveRegion: true,
-          child: Text(
-            _sample.description,
-            textAlign: TextAlign.center,
-          ),
+          child: Text(_sample.description, textAlign: TextAlign.center),
         ),
         const SizedBox(height: 16),
         FilledButton(

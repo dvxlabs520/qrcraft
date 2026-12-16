@@ -4,6 +4,9 @@
  * See LICENSE for distribution and usage details.
  */
 
+@Tags(['golden'])
+library;
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qrcraft/qrcraft.dart';
@@ -93,25 +96,27 @@ void main() {
       expect(qrRect.right - paintRect.right, 24);
     });
 
-    testWidgets('preserves default EdgeInsets.all(10.0) without Directionality',
-        (tester) async {
-      await tester.pumpWidget(
-        Center(
-          child: QrImageView(
-            data: 'default padding',
-            size: 200,
-            semanticsLabel: '',
+    testWidgets(
+      'preserves default EdgeInsets.all(10.0) without Directionality',
+      (tester) async {
+        await tester.pumpWidget(
+          Center(
+            child: QrImageView(
+              data: 'default padding',
+              size: 200,
+              semanticsLabel: '',
+            ),
           ),
-        ),
-      );
+        );
 
-      final qrRect = tester.getRect(find.byType(QrImageView));
-      final paintRect = tester.getRect(find.byType(CustomPaint));
-      expect(paintRect.left - qrRect.left, 10);
-      expect(qrRect.right - paintRect.right, 10);
-      expect(paintRect.top - qrRect.top, 10);
-      expect(qrRect.bottom - paintRect.bottom, 10);
-    });
+        final qrRect = tester.getRect(find.byType(QrImageView));
+        final paintRect = tester.getRect(find.byType(CustomPaint));
+        expect(paintRect.left - qrRect.left, 10);
+        expect(qrRect.right - paintRect.right, 10);
+        expect(paintRect.top - qrRect.top, 10);
+        expect(qrRect.bottom - paintRect.bottom, 10);
+      },
+    );
 
     testWidgets('renders golden for RTL EdgeInsetsDirectional padding', (
       tester,

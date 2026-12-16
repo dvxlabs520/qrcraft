@@ -85,8 +85,9 @@ Future<Rendered> decodePng(WidgetTester tester, Uint8List png) async {
   await tester.runAsync(() async {
     final codec = await ui.instantiateImageCodec(png);
     final frame = await codec.getNextFrame();
-    final rgba =
-        (await frame.image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+    final rgba = (await frame.image.toByteData(
+      format: ui.ImageByteFormat.rawRgba,
+    ))!;
     result = Rendered(
       frame.image.width,
       frame.image.height,

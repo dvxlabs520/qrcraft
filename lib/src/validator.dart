@@ -35,10 +35,8 @@ class QrValidator {
   }) {
     return _validate(
       fixedVersion: (qrCode) => qrCode.addData(data),
-      autoVersion: () => QrCode.fromData(
-        data: data,
-        errorCorrectLevel: errorCorrectionLevel,
-      ),
+      autoVersion: () =>
+          QrCode.fromData(data: data, errorCorrectLevel: errorCorrectionLevel),
       version: version,
       errorCorrectionLevel: errorCorrectionLevel,
     );

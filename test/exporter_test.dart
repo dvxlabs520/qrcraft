@@ -4,6 +4,9 @@
  * See LICENSE for distribution and usage details.
  */
 
+@Tags(['golden'])
+library;
+
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -98,41 +101,45 @@ void main() {
         },
       );
 
-      test('QrPainter export methods throw ArgumentError on invalid params',
-          () async {
-        final painter = QrPainter(data: 'ok', version: QrVersions.auto);
-        expect(() => painter.toPicture(0), throwsArgumentError);
-        expect(() => painter.toPicture(-5), throwsArgumentError);
-        expect(
-          () => painter.toPicture(200, pixelRatio: 0),
-          throwsArgumentError,
-        );
-        expect(
-          () => painter.toPicture(100, padding: const EdgeInsets.all(50)),
-          throwsArgumentError,
-        );
-        await expectLater(painter.toImage(0), throwsArgumentError);
-        await expectLater(painter.toImageData(0), throwsArgumentError);
-        await expectLater(painter.toPngBytes(0), throwsArgumentError);
-      });
+      test(
+        'QrPainter export methods throw ArgumentError on invalid params',
+        () async {
+          final painter = QrPainter(data: 'ok', version: QrVersions.auto);
+          expect(() => painter.toPicture(0), throwsArgumentError);
+          expect(() => painter.toPicture(-5), throwsArgumentError);
+          expect(
+            () => painter.toPicture(200, pixelRatio: 0),
+            throwsArgumentError,
+          );
+          expect(
+            () => painter.toPicture(100, padding: const EdgeInsets.all(50)),
+            throwsArgumentError,
+          );
+          await expectLater(painter.toImage(0), throwsArgumentError);
+          await expectLater(painter.toImageData(0), throwsArgumentError);
+          await expectLater(painter.toPngBytes(0), throwsArgumentError);
+        },
+      );
 
-      test('QrImageView export methods propagate validation and arg errors',
-          () async {
-        final tooLong = QrImageView(data: 'a' * 5000, size: 200);
-        await expectLater(
-          tooLong.toPngBytes(),
-          throwsA(isA<InputTooLongException>()),
-        );
-        final invalidSize = QrImageView(data: 'ok', size: 200);
-        await expectLater(
-          invalidSize.toPngBytes(size: -1),
-          throwsArgumentError,
-        );
-        await expectLater(
-          invalidSize.toPngBytes(pixelRatio: 0),
-          throwsArgumentError,
-        );
-      });
+      test(
+        'QrImageView export methods propagate validation and arg errors',
+        () async {
+          final tooLong = QrImageView(data: 'a' * 5000, size: 200);
+          await expectLater(
+            tooLong.toPngBytes(),
+            throwsA(isA<InputTooLongException>()),
+          );
+          final invalidSize = QrImageView(data: 'ok', size: 200);
+          await expectLater(
+            invalidSize.toPngBytes(size: -1),
+            throwsArgumentError,
+          );
+          await expectLater(
+            invalidSize.toPngBytes(pixelRatio: 0),
+            throwsArgumentError,
+          );
+        },
+      );
     });
 
     testWidgets(
@@ -203,9 +210,7 @@ void main() {
             backgroundColor: const Color(0xFFFFFFFF),
             padding: const EdgeInsets.all(12),
             emptyColor: const Color(0xFFF5F5F5),
-            embeddedImageProvider: FileImage(
-              File('test/.images/logo.png'),
-            ),
+            embeddedImageProvider: FileImage(File('test/.images/logo.png')),
             embeddedImageStyle: const QrEmbeddedImageStyle(
               size: Size.square(56),
               safeArea: true,
@@ -295,7 +300,9 @@ void main() {
 
         await expectLater(
           find.byType(RepaintBoundary),
-          matchesGoldenFile('./.golden/features/exporter_styled_png_golden.png'),
+          matchesGoldenFile(
+            './.golden/features/exporter_styled_png_golden.png',
+          ),
         );
       },
     );

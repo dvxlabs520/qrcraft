@@ -124,9 +124,7 @@ void main() {
       }
     });
 
-    testWidgets('a wide area is centered too', (
-      tester,
-    ) async {
+    testWidgets('a wide area is centered too', (tester) async {
       final wide = await render(
         tester,
         painter(),

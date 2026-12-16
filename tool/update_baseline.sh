@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Renders the reference pictures of the differential test
 # (test/differential/baseline/*.png) with the ORIGINAL package (qr_flutter
-# 4.1.0, the `upstream-base` branch), using the Flutter version on the PATH.
+# 4.1.0, commit d5e7206 of this history), using the Flutter version on the PATH.
 #
 # Run it again whenever the Flutter version changes, then run
 # `flutter test test/differential_test.dart`.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-base_ref="${BASE_REF:-upstream-base}"
+# The original package: qr_flutter 4.1.0, commit d5e7206 of this history.
+base_ref="${BASE_REF:-d5e7206396105d643113618290bbcc755d05f492}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 

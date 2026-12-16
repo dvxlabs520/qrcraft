@@ -4,6 +4,9 @@
  * See LICENSE for distribution and usage details.
  */
 
+@Tags(['golden'])
+library;
+
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -103,9 +106,7 @@ void main() {
             colors: <Color>[Color(0xFF00FF00), Color(0xFF0000FF)],
           ),
           eyeStyle: const QrEyeStyle(
-            eyeballStyle: QrEyeballStyle(
-              color: Color(0xFFFF0000),
-            ),
+            eyeballStyle: QrEyeballStyle(color: Color(0xFFFF0000)),
           ),
         );
 

@@ -33,10 +33,8 @@ class QrEyeGeometry {
     this._framePaint,
     this._dotPaint,
     this._gapPaint,
-  })  : dotColor = dotColor ?? color,
-        dotShader = dotColor == null && dotShader == null
-            ? shader
-            : dotShader;
+  }) : dotColor = dotColor ?? color,
+       dotShader = dotColor == null && dotShader == null ? shader : dotShader;
 
   /// The corner of the code this eye is in.
   final FinderPatternPosition position;
@@ -147,7 +145,7 @@ abstract class QrEyePainter {
 class QrSquareEyePainter extends QrEyePainter {
   /// Creates a square eye painter.
   const QrSquareEyePainter({this.borderRadius = 0})
-      : assert(borderRadius >= 0, 'The border radius cannot be negative');
+    : assert(borderRadius >= 0, 'The border radius cannot be negative');
 
   /// The radius of the corners of the frame, in logical pixels.
   final double borderRadius;
@@ -159,11 +157,11 @@ class QrSquareEyePainter extends QrEyePainter {
     // frame, so that the frame keeps an even width when the corners are round.
     // Without rounded corners all the rings have sharp corners.
     RRect ring(double inset) => RRect.fromRectAndRadius(
-          eye.bounds.deflate(inset),
-          borderRadius > 0
-              ? Radius.circular(math.max(0, borderRadius + m / 2 - inset))
-              : Radius.zero,
-        );
+      eye.bounds.deflate(inset),
+      borderRadius > 0
+          ? Radius.circular(math.max(0, borderRadius + m / 2 - inset))
+          : Radius.zero,
+    );
 
     canvas.drawDRRect(ring(0), ring(m), eye.framePaint);
     if (eye.gapColor.a > 0) {
@@ -430,11 +428,8 @@ class QrRoundedDataModulePainter extends QrDataModulePainter {
   }
 
   @override
-  int get hashCode => Object.hash(
-        QrRoundedDataModulePainter,
-        borderRadius,
-        joined,
-      );
+  int get hashCode =>
+      Object.hash(QrRoundedDataModulePainter, borderRadius, joined);
 
   @override
   bool operator ==(Object other) =>

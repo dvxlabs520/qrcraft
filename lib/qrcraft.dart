@@ -18,7 +18,6 @@ export 'package:qr/qr.dart'
         QrImage,
         QrValidationResult;
 
-
 export 'src/errors.dart';
 export 'src/input_too_long_exception.dart';
 export 'src/qr_code.dart' show QrCode, QrImage;

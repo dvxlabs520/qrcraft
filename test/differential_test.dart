@@ -11,6 +11,9 @@
 // - Every scenario must be readable by a QR decoder (the code of the original
 //   package is only checked when it is not documented as broken).
 
+@Tags(['golden'])
+library;
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;

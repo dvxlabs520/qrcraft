@@ -44,24 +44,22 @@ class QrImageView extends StatefulWidget {
     this.embeddedWidget,
     this.embeddedImageStyle = const QrEmbeddedImageStyle(),
     this.semanticsLabel = 'qr code',
-    this.eyeStyle = const QrEyeStyle(
-      eyeShape: QrEyeShape.square,
-    ),
+    this.eyeStyle = const QrEyeStyle(eyeShape: QrEyeShape.square),
     this.dataModuleStyle = const QrDataModuleStyle(
       dataModuleShape: QrDataModuleShape.square,
     ),
     this.embeddedImageEmitsError = false,
     this.gradient,
-  })  : assert(
-          QrVersions.isSupportedVersion(version),
-          'QR code version $version is not supported',
-        ),
-        assert(
-          embeddedImage == null || embeddedWidget == null,
-          'Cannot provide both embeddedImage and embeddedWidget',
-        ),
-        _bytes = null,
-        _qrCode = null;
+  }) : assert(
+         QrVersions.isSupportedVersion(version),
+         'QR code version $version is not supported',
+       ),
+       assert(
+         embeddedImage == null || embeddedWidget == null,
+         'Cannot provide both embeddedImage and embeddedWidget',
+       ),
+       _bytes = null,
+       _qrCode = null;
 
   /// Create a new QR code using binary [data] and the passed options (or
   /// using the default options). The bytes are stored as they are, so any
@@ -84,25 +82,23 @@ class QrImageView extends StatefulWidget {
     this.embeddedWidget,
     this.embeddedImageStyle = const QrEmbeddedImageStyle(),
     this.semanticsLabel = 'qr code',
-    this.eyeStyle = const QrEyeStyle(
-      eyeShape: QrEyeShape.square,
-    ),
+    this.eyeStyle = const QrEyeStyle(eyeShape: QrEyeShape.square),
     this.dataModuleStyle = const QrDataModuleStyle(
       dataModuleShape: QrDataModuleShape.square,
     ),
     this.embeddedImageEmitsError = false,
     this.gradient,
-  })  : assert(
-          QrVersions.isSupportedVersion(version),
-          'QR code version $version is not supported',
-        ),
-        assert(
-          embeddedImage == null || embeddedWidget == null,
-          'Cannot provide both embeddedImage and embeddedWidget',
-        ),
-        _data = null,
-        _bytes = data,
-        _qrCode = null;
+  }) : assert(
+         QrVersions.isSupportedVersion(version),
+         'QR code version $version is not supported',
+       ),
+       assert(
+         embeddedImage == null || embeddedWidget == null,
+         'Cannot provide both embeddedImage and embeddedWidget',
+       ),
+       _data = null,
+       _bytes = data,
+       _qrCode = null;
 
   /// Create a new QR code using the [QrCode] data and the passed options (or
   /// using the default options).
@@ -134,17 +130,17 @@ class QrImageView extends StatefulWidget {
     ),
     this.embeddedImageEmitsError = false,
     this.gradient,
-  })  : assert(
-          QrVersions.isSupportedVersion(version),
-          'QR code version $version is not supported',
-        ),
-        assert(
-          embeddedImage == null || embeddedWidget == null,
-          'Cannot provide both embeddedImage and embeddedWidget',
-        ),
-        _data = null,
-        _bytes = null,
-        _qrCode = qr;
+  }) : assert(
+         QrVersions.isSupportedVersion(version),
+         'QR code version $version is not supported',
+       ),
+       assert(
+         embeddedImage == null || embeddedWidget == null,
+         'Cannot provide both embeddedImage and embeddedWidget',
+       ),
+       _data = null,
+       _bytes = null,
+       _qrCode = qr;
 
   // The data passed to the widget
   final String? _data;
@@ -274,10 +270,14 @@ class QrImageView extends StatefulWidget {
     Size? exclusionSize;
     if (embeddedWidget != null) {
       final resolvedPadding = padding.resolve(textDirection);
-      final paintWidth = (effectiveSize - resolvedPadding.horizontal)
-          .clamp(0.0, double.infinity);
-      final paintHeight = (effectiveSize - resolvedPadding.vertical)
-          .clamp(0.0, double.infinity);
+      final paintWidth = (effectiveSize - resolvedPadding.horizontal).clamp(
+        0.0,
+        double.infinity,
+      );
+      final paintHeight = (effectiveSize - resolvedPadding.vertical).clamp(
+        0.0,
+        double.infinity,
+      );
       final requested = embeddedImageStyle.size;
       if (requested != null && !requested.isEmpty) {
         exclusionSize = requested;
@@ -467,8 +467,7 @@ class _QrImageViewState extends State<QrImageView> {
           return _errorWidget(context, constraints, _validationResult.error);
         }
         // no error, build the regular widget
-        final widgetSize =
-            widget.size ?? constraints.biggest.shortestSide;
+        final widgetSize = widget.size ?? constraints.biggest.shortestSide;
         if (widget.embeddedImage != null) {
           // if requesting to embed an image then we need to load via a
           // FutureBuilder because the image provider will be async.
@@ -481,13 +480,13 @@ class _QrImageViewState extends State<QrImageView> {
                     ? _errorWidget(context, constraints, snapshot.error)
                     : _qrWidget(context, null, widgetSize);
               }
-                if (snapshot.connectionState == ConnectionState.done &&
-                    snapshot.hasData) {
-                  final loadedImage = snapshot.data;
-                  return _qrWidget(context, loadedImage, widgetSize);
-                } else {
-                  return Container();
-                }
+              if (snapshot.connectionState == ConnectionState.done &&
+                  snapshot.hasData) {
+                final loadedImage = snapshot.data;
+                return _qrWidget(context, loadedImage, widgetSize);
+              } else {
+                return Container();
+              }
             },
           );
         } else {
@@ -509,10 +508,7 @@ class _QrImageViewState extends State<QrImageView> {
         error: error,
       );
     }
-    return QrValidationResult(
-      status: QrValidationStatus.valid,
-      qrCode: qrCode,
-    );
+    return QrValidationResult(status: QrValidationStatus.valid, qrCode: qrCode);
   }
 
   Size _resolveEmbeddedWidgetSize(Size paintSize) {
@@ -550,10 +546,14 @@ class _QrImageViewState extends State<QrImageView> {
       final resolvedPadding = widget.padding.resolve(
         Directionality.maybeOf(context),
       );
-      final paintWidth =
-          (edgeLength - resolvedPadding.horizontal).clamp(0.0, double.infinity);
-      final paintHeight =
-          (edgeLength - resolvedPadding.vertical).clamp(0.0, double.infinity);
+      final paintWidth = (edgeLength - resolvedPadding.horizontal).clamp(
+        0.0,
+        double.infinity,
+      );
+      final paintHeight = (edgeLength - resolvedPadding.vertical).clamp(
+        0.0,
+        double.infinity,
+      );
       exclusionSize = _resolveEmbeddedWidgetSize(Size(paintWidth, paintHeight));
     }
 
@@ -580,9 +580,7 @@ class _QrImageViewState extends State<QrImageView> {
           Positioned.fill(child: CustomPaint(painter: painter)),
           SizedBox.fromSize(
             size: exclusionSize,
-            child: _clipEmbeddedWidget(
-              Center(child: widget.embeddedWidget),
-            ),
+            child: _clipEmbeddedWidget(Center(child: widget.embeddedWidget)),
           ),
         ],
       );
@@ -631,9 +629,7 @@ class _QrImageViewState extends State<QrImageView> {
     _invalidateEmbeddedImageFuture();
     final generation = _loadGeneration;
     final completer = Completer<ui.Image>();
-    final stream = provider.resolve(
-      ImageConfiguration(devicePixelRatio: dpr),
-    );
+    final stream = provider.resolve(ImageConfiguration(devicePixelRatio: dpr));
 
     late final ImageStreamListener listener;
     listener = ImageStreamListener(

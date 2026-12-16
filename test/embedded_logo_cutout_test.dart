@@ -4,6 +4,9 @@
  * See LICENSE for distribution and usage details.
  */
 
+@Tags(['golden'])
+library;
+
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -126,8 +129,9 @@ void main() {
           );
 
           final imgNoCutout = await painterNoCutout.toImage(canvasSize);
-          withoutCutout =
-              await imgNoCutout.toByteData(format: ui.ImageByteFormat.rawRgba);
+          withoutCutout = await imgNoCutout.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          );
           imgNoCutout.dispose();
 
           final imgWithCutout = await painterWithCutout.toImage(canvasSize);
@@ -249,16 +253,14 @@ void main() {
             canvasSize,
             textDirection: TextDirection.ltr,
           );
-          ltrRgba =
-              await ltrImg.toByteData(format: ui.ImageByteFormat.rawRgba);
+          ltrRgba = await ltrImg.toByteData(format: ui.ImageByteFormat.rawRgba);
           ltrImg.dispose();
 
           final rtlImg = await painter.toImage(
             canvasSize,
             textDirection: TextDirection.rtl,
           );
-          rtlRgba =
-              await rtlImg.toByteData(format: ui.ImageByteFormat.rawRgba);
+          rtlRgba = await rtlImg.toByteData(format: ui.ImageByteFormat.rawRgba);
           rtlImg.dispose();
           logo.dispose();
         });
@@ -313,11 +315,13 @@ void main() {
 
         ByteData? widgetRgba;
         await tester.runAsync(() async {
-          final boundary = boundaryKey.currentContext!.findRenderObject()!
-              as RenderRepaintBoundary;
+          final boundary =
+              boundaryKey.currentContext!.findRenderObject()!
+                  as RenderRepaintBoundary;
           final image = await boundary.toImage();
-          widgetRgba =
-              await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+          widgetRgba = await image.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          );
           image.dispose();
         });
 

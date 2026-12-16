@@ -2,6 +2,9 @@
 // QrDataModulePainter): the ready to use shapes, a painter written by a user,
 // and that every picture can still be read by a QR decoder.
 
+@Tags(['golden'])
+library;
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qrcraft/qrcraft.dart';

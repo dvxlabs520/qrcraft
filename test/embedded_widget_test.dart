@@ -4,6 +4,9 @@
  * See LICENSE for distribution and usage details.
  */
 
+@Tags(['golden'])
+library;
+
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -13,17 +16,19 @@ import 'package:qrcraft/qrcraft.dart';
 
 void main() {
   group('Embedded widget in QrImageView (#167)', () {
-    test('throws assertion error if both embeddedImage and embeddedWidget set',
-        () {
-      expect(
-        () => QrImageView(
-          data: 'conflict',
-          embeddedImage: MemoryImage(Uint8List(1)),
-          embeddedWidget: const SizedBox.shrink(),
-        ),
-        throwsAssertionError,
-      );
-    });
+    test(
+      'throws assertion error if both embeddedImage and embeddedWidget set',
+      () {
+        expect(
+          () => QrImageView(
+            data: 'conflict',
+            embeddedImage: MemoryImage(Uint8List(1)),
+            embeddedWidget: const SizedBox.shrink(),
+          ),
+          throwsAssertionError,
+        );
+      },
+    );
 
     testWidgets('renders embeddedWidget centered in QrImageView', (
       tester,
@@ -58,35 +63,34 @@ void main() {
       expect(badgeCenter.dy, closeTo(qrCenter.dy, 0.5));
     });
 
-    testWidgets(
-      'clipShape circle wraps embeddedWidget with ClipOval',
-      (tester) async {
-        final qr = QrCode.fromData(
-          data: 'withQr embedded widget',
-          errorCorrectLevel: QrErrorCorrectLevel.H,
-        );
-        await tester.pumpWidget(
-          Directionality(
-            textDirection: TextDirection.ltr,
-            child: Center(
-              child: QrImageView.withQr(
-                qr: qr,
-                size: 220,
-                backgroundColor: const Color(0xFFFFFFFF),
-                embeddedWidget: Container(color: const Color(0xFF43A047)),
-                embeddedImageStyle: const QrEmbeddedImageStyle(
-                  size: Size.square(40),
-                  safeArea: true,
-                  clipShape: EmbeddedImageShape.circle,
-                ),
+    testWidgets('clipShape circle wraps embeddedWidget with ClipOval', (
+      tester,
+    ) async {
+      final qr = QrCode.fromData(
+        data: 'withQr embedded widget',
+        errorCorrectLevel: QrErrorCorrectLevel.H,
+      );
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+            child: QrImageView.withQr(
+              qr: qr,
+              size: 220,
+              backgroundColor: const Color(0xFFFFFFFF),
+              embeddedWidget: Container(color: const Color(0xFF43A047)),
+              embeddedImageStyle: const QrEmbeddedImageStyle(
+                size: Size.square(40),
+                safeArea: true,
+                clipShape: EmbeddedImageShape.circle,
               ),
             ),
           ),
-        );
+        ),
+      );
 
-        expect(find.byType(ClipOval), findsOneWidget);
-      },
-    );
+      expect(find.byType(ClipOval), findsOneWidget);
+    });
 
     testWidgets(
       'QrPainter.embeddedExclusionSize clears modules in safeArea cutout',
@@ -131,46 +135,47 @@ void main() {
       },
     );
 
-    testWidgets(
-      'renders golden for embedded widget with clean cutout',
-      (tester) async {
-        await tester.pumpWidget(
-          Directionality(
-            textDirection: TextDirection.ltr,
-            child: Center(
-              child: RepaintBoundary(
-                child: QrImageView(
-                  data: 'https://qrcraft.dev/embedded-widget-golden',
-                  size: 240,
-                  backgroundColor: const Color(0xFFFFFFFF),
-                  errorCorrectionLevel: QrErrorCorrectLevel.H,
-                  embeddedWidget: Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1565C0),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: const Color(0xFF90CAF9),
-                        width: 3,
-                      ),
+    testWidgets('renders golden for embedded widget with clean cutout', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+            child: RepaintBoundary(
+              child: QrImageView(
+                data: 'https://qrcraft.dev/embedded-widget-golden',
+                size: 240,
+                backgroundColor: const Color(0xFFFFFFFF),
+                errorCorrectionLevel: QrErrorCorrectLevel.H,
+                embeddedWidget: Container(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1565C0),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: const Color(0xFF90CAF9),
+                      width: 3,
                     ),
                   ),
-                  embeddedImageStyle: const QrEmbeddedImageStyle(
-                    size: Size.square(44),
-                    safeArea: true,
-                    safeAreaPadding: EdgeInsets.all(6),
-                  ),
+                ),
+                embeddedImageStyle: const QrEmbeddedImageStyle(
+                  size: Size.square(44),
+                  safeArea: true,
+                  safeAreaPadding: EdgeInsets.all(6),
                 ),
               ),
             ),
           ),
-        );
+        ),
+      );
 
-        await expectLater(
-          find.byType(QrImageView),
-          matchesGoldenFile('./.golden/features/embedded_widget_cutout_golden.png'),
-        );
-      },
-    );
+      await expectLater(
+        find.byType(QrImageView),
+        matchesGoldenFile(
+          './.golden/features/embedded_widget_cutout_golden.png',
+        ),
+      );
+    });
 
     testWidgets(
       'renders golden for circular clipped embedded widget with cutout',

@@ -4,6 +4,9 @@
  * See LICENSE for distribution and usage details.
  */
 
+@Tags(['golden'])
+library;
+
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -83,7 +86,8 @@ void main() {
         var checkedEmpty = false;
         for (var y = 0; y < qr.moduleCount && !checkedEmpty; y++) {
           for (var x = 0; x < qr.moduleCount && !checkedEmpty; x++) {
-            final isFinder = (y < 7 && x < 7) ||
+            final isFinder =
+                (y < 7 && x < 7) ||
                 (y < 7 && x >= qr.moduleCount - 7) ||
                 (y >= qr.moduleCount - 7 && x < 7);
             if (!isFinder && !qrImage.isDark(y, x)) {
@@ -123,9 +127,7 @@ void main() {
               colors: <Color>[Color(0xFF00FF00), Color(0xFF00CC00)],
             ),
           ),
-          dataModuleStyle: const QrDataModuleStyle(
-            color: Color(0xFF0000FF),
-          ),
+          dataModuleStyle: const QrDataModuleStyle(color: Color(0xFF0000FF)),
         );
 
         const size = 210.0;
@@ -182,45 +184,44 @@ void main() {
       },
     );
 
-    testWidgets(
-      'renders golden for separate eye and data module gradients',
-      (tester) async {
-        await tester.pumpWidget(
-          Directionality(
-            textDirection: TextDirection.ltr,
-            child: Center(
-              child: RepaintBoundary(
-                child: QrImageView(
-                  data: 'https://qrcraft.dev/gradient-separate-golden',
-                  size: 220,
-                  backgroundColor: const Color(0xFFFFFFFF),
-                  eyeStyle: const QrEyeStyle(
-                    eyeShape: QrEyeShape.circle,
-                    gradient: RadialGradient(
-                      colors: <Color>[Color(0xFFFF6F00), Color(0xFFD50000)],
-                    ),
+    testWidgets('renders golden for separate eye and data module gradients', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+            child: RepaintBoundary(
+              child: QrImageView(
+                data: 'https://qrcraft.dev/gradient-separate-golden',
+                size: 220,
+                backgroundColor: const Color(0xFFFFFFFF),
+                eyeStyle: const QrEyeStyle(
+                  eyeShape: QrEyeShape.circle,
+                  gradient: RadialGradient(
+                    colors: <Color>[Color(0xFFFF6F00), Color(0xFFD50000)],
                   ),
-                  dataModuleStyle: const QrDataModuleStyle(
-                    dataModuleShape: QrDataModuleShape.circle,
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: <Color>[Color(0xFF1565C0), Color(0xFF00897B)],
-                    ),
+                ),
+                dataModuleStyle: const QrDataModuleStyle(
+                  dataModuleShape: QrDataModuleShape.circle,
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: <Color>[Color(0xFF1565C0), Color(0xFF00897B)],
                   ),
                 ),
               ),
             ),
           ),
-        );
+        ),
+      );
 
-        await expectLater(
-          find.byType(QrImageView),
-          matchesGoldenFile(
-            './.golden/features/gradient_separate_eyes_modules_golden.png',
-          ),
-        );
-      },
-    );
+      await expectLater(
+        find.byType(QrImageView),
+        matchesGoldenFile(
+          './.golden/features/gradient_separate_eyes_modules_golden.png',
+        ),
+      );
+    });
   });
 }

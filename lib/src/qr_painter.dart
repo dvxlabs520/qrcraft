@@ -50,12 +50,12 @@ class QrPainter extends CustomPainter {
     this.gradient,
     this.padding = 0,
     this.backgroundColor,
-  })  : assert(
-          QrVersions.isSupportedVersion(version),
-          'QR code version $version is not supported',
-        ),
-        assert(padding >= 0, 'The padding cannot be negative'),
-        _qr = _validatedQr(data, version, errorCorrectionLevel) {
+  }) : assert(
+         QrVersions.isSupportedVersion(version),
+         'QR code version $version is not supported',
+       ),
+       assert(padding >= 0, 'The padding cannot be negative'),
+       _qr = _validatedQr(data, version, errorCorrectionLevel) {
     _qrImage = QrImage(_qr);
   }
 
@@ -77,10 +77,10 @@ class QrPainter extends CustomPainter {
     this.gradient,
     this.padding = 0,
     this.backgroundColor,
-  })  : assert(padding >= 0, 'The padding cannot be negative'),
-        _qr = qr,
-        version = qr.typeNumber,
-        errorCorrectionLevel = qr.errorCorrectLevel {
+  }) : assert(padding >= 0, 'The padding cannot be negative'),
+       _qr = qr,
+       version = qr.typeNumber,
+       errorCorrectionLevel = qr.errorCorrectLevel {
     // Made here, not when the code is first painted, so that a code with more
     // data than fits throws an InputTooLongException from the constructor.
     _qrImage = QrImage(_qr);
@@ -203,8 +203,9 @@ class QrPainter extends CustomPainter {
     // if the widget has a zero size side then we cannot continue painting.
     if (size.shortestSide == 0) {
       debugPrint(
-          "[QR] WARN: width or height is zero. You should set a 'size' value "
-          'or nest this painter in a Widget that defines a non-zero size');
+        "[QR] WARN: width or height is zero. You should set a 'size' value "
+        'or nest this painter in a Widget that defines a non-zero size',
+      );
       return;
     }
 
@@ -254,11 +255,7 @@ class QrPainter extends CustomPainter {
     );
 
     // draw the finder pattern elements
-    _drawFinderPatternItem(
-      FinderPatternPosition.topLeft,
-      canvas,
-      paintMetrics,
-    );
+    _drawFinderPatternItem(FinderPatternPosition.topLeft, canvas, paintMetrics);
     _drawFinderPatternItem(
       FinderPatternPosition.bottomLeft,
       canvas,
@@ -271,13 +268,13 @@ class QrPainter extends CustomPainter {
     );
 
     // DEBUG: draw the inner content boundary
-//    final paint = Paint()..style = ui.PaintingStyle.stroke;
-//    paint.strokeWidth = 1;
-//    paint.color = const Color(0x55222222);
-//    canvas.drawRect(
-//        Rect.fromLTWH(paintMetrics.inset, paintMetrics.inset,
-//            paintMetrics.innerContentSize, paintMetrics.innerContentSize),
-//        paint);
+    //    final paint = Paint()..style = ui.PaintingStyle.stroke;
+    //    paint.strokeWidth = 1;
+    //    paint.color = const Color(0x55222222);
+    //    canvas.drawRect(
+    //        Rect.fromLTWH(paintMetrics.inset, paintMetrics.inset,
+    //            paintMetrics.innerContentSize, paintMetrics.innerContentSize),
+    //        paint);
 
     Size? overlaySize;
     Offset? overlayPosition;
@@ -506,17 +503,13 @@ class QrPainter extends CustomPainter {
       }
     } else {
       final borderRadius = Radius.circular(borderRadiusValue);
-      final outsideBorderRadius =
-          Radius.circular(dataModuleStyle.outsideBorderRadius);
+      final outsideBorderRadius = Radius.circular(
+        dataModuleStyle.outsideBorderRadius,
+      );
       final paintsLight =
           customPainter != null && customPainter.paintsLightModules;
-      bool isDarkAtCallback(int row, int column) => _isDarkOnSide(
-            column,
-            row,
-            safeAreaRect,
-            paintMetrics,
-            gap,
-          );
+      bool isDarkAtCallback(int row, int column) =>
+          _isDarkOnSide(column, row, safeAreaRect, paintMetrics, gap);
 
       for (var x = 0; x < moduleCount; x++) {
         final xInLeft = x < _finderPatternLimit;
@@ -759,14 +752,16 @@ class QrPainter extends CustomPainter {
 
                 final roundedRect = RRect.fromRectAndCorners(
                   squareRect,
-                  topLeft:
-                      isDarkTop || isDarkLeft ? Radius.zero : borderRadius,
-                  topRight:
-                      isDarkTop || isDarkRight ? Radius.zero : borderRadius,
-                  bottomLeft:
-                      isDarkBottom || isDarkLeft ? Radius.zero : borderRadius,
-                  bottomRight:
-                      isDarkBottom || isDarkRight ? Radius.zero : borderRadius,
+                  topLeft: isDarkTop || isDarkLeft ? Radius.zero : borderRadius,
+                  topRight: isDarkTop || isDarkRight
+                      ? Radius.zero
+                      : borderRadius,
+                  bottomLeft: isDarkBottom || isDarkLeft
+                      ? Radius.zero
+                      : borderRadius,
+                  bottomRight: isDarkBottom || isDarkRight
+                      ? Radius.zero
+                      : borderRadius,
                 );
                 canvas.drawRRect(roundedRect, pixelPaint);
               } else {
@@ -833,10 +828,8 @@ class QrPainter extends CustomPainter {
     );
     final scaledWidth = overlaySize.width * style.safeAreaMultiplier;
     final scaledHeight = overlaySize.height * style.safeAreaMultiplier;
-    final left =
-        (canvasSize.width - scaledWidth) / 2.0 - resolvedPadding.left;
-    final top =
-        (canvasSize.height - scaledHeight) / 2.0 - resolvedPadding.top;
+    final left = (canvasSize.width - scaledWidth) / 2.0 - resolvedPadding.left;
+    final top = (canvasSize.height - scaledHeight) / 2.0 - resolvedPadding.top;
     return Rect.fromLTWH(
       left,
       top,
@@ -990,10 +983,10 @@ class QrPainter extends CustomPainter {
 
   bool _isFinderPatternPosition(int x, int y) {
     final isTopLeft = y < _finderPatternLimit && x < _finderPatternLimit;
-    final isBottomLeft = y < _finderPatternLimit &&
-        (x >= _qr.moduleCount - _finderPatternLimit);
-    final isTopRight = y >= _qr.moduleCount - _finderPatternLimit &&
-        (x < _finderPatternLimit);
+    final isBottomLeft =
+        y < _finderPatternLimit && (x >= _qr.moduleCount - _finderPatternLimit);
+    final isTopRight =
+        y >= _qr.moduleCount - _finderPatternLimit && (x < _finderPatternLimit);
     return isTopLeft || isBottomLeft || isTopRight;
   }
 
@@ -1004,7 +997,7 @@ class QrPainter extends CustomPainter {
   ) {
     final eyeSize =
         (_finderPatternLimit * metrics.pixelSize) +
-            (_finderPatternLimit - 1) * metrics.gapSize;
+        (_finderPatternLimit - 1) * metrics.gapSize;
     final farEdge = (metrics.inset + metrics.innerContentSize) - eyeSize;
 
     final Offset offset;
@@ -1225,8 +1218,9 @@ class QrPainter extends CustomPainter {
       );
     }
     final hasPadding = !identical(padding, EdgeInsets.zero);
-    final resolvedPadding =
-        hasPadding ? padding.resolve(textDirection) : EdgeInsets.zero;
+    final resolvedPadding = hasPadding
+        ? padding.resolve(textDirection)
+        : EdgeInsets.zero;
     final paintWidth = size - resolvedPadding.horizontal;
     final paintHeight = size - resolvedPadding.vertical;
     if (paintWidth <= 0 || paintHeight <= 0) {
@@ -1290,8 +1284,9 @@ class QrPainter extends CustomPainter {
       textDirection: textDirection,
       pixelRatio: pixelRatio,
     );
-    final pixelDimension =
-        pixelRatio == 1.0 ? size.toInt() : (size * pixelRatio).round();
+    final pixelDimension = pixelRatio == 1.0
+        ? size.toInt()
+        : (size * pixelRatio).round();
     try {
       return await picture.toImage(pixelDimension, pixelDimension);
     } finally {

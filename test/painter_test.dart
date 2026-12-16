@@ -3,6 +3,9 @@
  * Copyright (c) 2019 the QR.Flutter authors.
  * See LICENSE for distribution and usage details.
  */
+@Tags(['golden'])
+library;
+
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 

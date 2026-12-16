@@ -4,6 +4,9 @@
  * See LICENSE for distribution and usage details.
  */
 
+@Tags(['golden'])
+library;
+
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -119,11 +122,7 @@ void main() {
         ByteData? circleCutoutRgba;
 
         await tester.runAsync(() async {
-          final logo = await _createSolidImage(
-            60,
-            60,
-            const Color(0x00000000),
-          );
+          final logo = await _createSolidImage(60, 60, const Color(0x00000000));
           final rectPainter = QrPainter(
             data: 'https://qrcraft.dev/safe-area-shape-compat-test',
             version: QrVersions.auto,
@@ -151,13 +150,15 @@ void main() {
           );
 
           final rectImg = await rectPainter.toImage(canvasSize);
-          rectCutoutRgba =
-              await rectImg.toByteData(format: ui.ImageByteFormat.rawRgba);
+          rectCutoutRgba = await rectImg.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          );
           rectImg.dispose();
 
           final circleImg = await circlePainter.toImage(canvasSize);
-          circleCutoutRgba =
-              await circleImg.toByteData(format: ui.ImageByteFormat.rawRgba);
+          circleCutoutRgba = await circleImg.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          );
           circleImg.dispose();
           logo.dispose();
         });
@@ -187,77 +188,75 @@ void main() {
       },
     );
 
-    testWidgets(
-      'renders golden for circular clipped logo with clean cutout',
-      (tester) async {
-        const logoPath = 'test/.images/logo.png';
-        await _pumpWithLogo(
-          tester,
-          Directionality(
-            textDirection: TextDirection.ltr,
-            child: Center(
-              child: RepaintBoundary(
-                child: QrImageView(
-                  data: 'https://qrcraft.dev/logo-clip-circle-golden',
-                  size: 240,
-                  backgroundColor: const Color(0xFFFFFFFF),
-                  errorCorrectionLevel: QrErrorCorrectLevel.H,
-                  embeddedImage: FileImage(File(logoPath)),
-                  embeddedImageStyle: const QrEmbeddedImageStyle(
-                    size: Size.square(48),
-                    safeArea: true,
-                    safeAreaPadding: EdgeInsets.all(5),
-                    clipShape: EmbeddedImageShape.circle,
-                  ),
+    testWidgets('renders golden for circular clipped logo with clean cutout', (
+      tester,
+    ) async {
+      const logoPath = 'test/.images/logo.png';
+      await _pumpWithLogo(
+        tester,
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+            child: RepaintBoundary(
+              child: QrImageView(
+                data: 'https://qrcraft.dev/logo-clip-circle-golden',
+                size: 240,
+                backgroundColor: const Color(0xFFFFFFFF),
+                errorCorrectionLevel: QrErrorCorrectLevel.H,
+                embeddedImage: FileImage(File(logoPath)),
+                embeddedImageStyle: const QrEmbeddedImageStyle(
+                  size: Size.square(48),
+                  safeArea: true,
+                  safeAreaPadding: EdgeInsets.all(5),
+                  clipShape: EmbeddedImageShape.circle,
                 ),
               ),
             ),
           ),
-          logoPath,
-        );
+        ),
+        logoPath,
+      );
 
-        await expectLater(
-          find.byType(QrImageView),
-          matchesGoldenFile('./.golden/features/logo_clip_circle_golden.png'),
-        );
-      },
-    );
+      await expectLater(
+        find.byType(QrImageView),
+        matchesGoldenFile('./.golden/features/logo_clip_circle_golden.png'),
+      );
+    });
 
-    testWidgets(
-      'renders golden for rounded-square clipped logo with cutout',
-      (tester) async {
-        const logoPath = 'test/.images/logo.png';
-        await _pumpWithLogo(
-          tester,
-          Directionality(
-            textDirection: TextDirection.ltr,
-            child: Center(
-              child: RepaintBoundary(
-                child: QrImageView(
-                  data: 'https://qrcraft.dev/logo-clip-rounded-golden',
-                  size: 240,
-                  backgroundColor: const Color(0xFFFFFFFF),
-                  errorCorrectionLevel: QrErrorCorrectLevel.H,
-                  embeddedImage: FileImage(File(logoPath)),
-                  embeddedImageStyle: const QrEmbeddedImageStyle(
-                    size: Size.square(48),
-                    safeArea: true,
-                    safeAreaPadding: EdgeInsets.all(5),
-                    clipShape: EmbeddedImageShape.square,
-                    borderRadius: 12,
-                  ),
+    testWidgets('renders golden for rounded-square clipped logo with cutout', (
+      tester,
+    ) async {
+      const logoPath = 'test/.images/logo.png';
+      await _pumpWithLogo(
+        tester,
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+            child: RepaintBoundary(
+              child: QrImageView(
+                data: 'https://qrcraft.dev/logo-clip-rounded-golden',
+                size: 240,
+                backgroundColor: const Color(0xFFFFFFFF),
+                errorCorrectionLevel: QrErrorCorrectLevel.H,
+                embeddedImage: FileImage(File(logoPath)),
+                embeddedImageStyle: const QrEmbeddedImageStyle(
+                  size: Size.square(48),
+                  safeArea: true,
+                  safeAreaPadding: EdgeInsets.all(5),
+                  clipShape: EmbeddedImageShape.square,
+                  borderRadius: 12,
                 ),
               ),
             ),
           ),
-          logoPath,
-        );
+        ),
+        logoPath,
+      );
 
-        await expectLater(
-          find.byType(QrImageView),
-          matchesGoldenFile('./.golden/features/logo_clip_rounded_golden.png'),
-        );
-      },
-    );
+      await expectLater(
+        find.byType(QrImageView),
+        matchesGoldenFile('./.golden/features/logo_clip_rounded_golden.png'),
+      );
+    });
   });
 }

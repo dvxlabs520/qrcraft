@@ -4,6 +4,9 @@
 // export to an image. Every option has to work with the ready to use shapes
 // and with a painter written by a user.
 
+@Tags(['golden'])
+library;
+
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';

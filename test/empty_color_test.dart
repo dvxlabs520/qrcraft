@@ -4,6 +4,9 @@
  * See LICENSE for distribution and usage details.
  */
 
+@Tags(['golden'])
+library;
+
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -18,67 +21,55 @@ void main() {
         data: 'empty color repaint',
         errorCorrectLevel: QrErrorCorrectLevel.L,
       );
-      final p1 = QrPainter.withQr(
-        qr: qr,
-        emptyColor: const Color(0xFFFFFFFF),
-      );
-      final p2 = QrPainter.withQr(
-        qr: qr,
-        emptyColor: const Color(0xFFFFEB3B),
-      );
-      final p3 = QrPainter.withQr(
-        qr: qr,
-        emptyColor: const Color(0xFFFFFFFF),
-      );
+      final p1 = QrPainter.withQr(qr: qr, emptyColor: const Color(0xFFFFFFFF));
+      final p2 = QrPainter.withQr(qr: qr, emptyColor: const Color(0xFFFFEB3B));
+      final p3 = QrPainter.withQr(qr: qr, emptyColor: const Color(0xFFFFFFFF));
 
       expect(p1.shouldRepaint(p2), isTrue);
       expect(p1.shouldRepaint(p3), isFalse);
     });
 
-    testWidgets(
-      'default emptyColor leaves empty modules transparent',
-      (tester) async {
-        final qr = QrCode.fromData(
-          data: 'empty color default',
-          errorCorrectLevel: QrErrorCorrectLevel.L,
-        );
-        final qrImage = QrImage(qr);
-        final painter = QrPainter.withQr(
-          qr: qr,
-          gapless: true,
-        );
+    testWidgets('default emptyColor leaves empty modules transparent', (
+      tester,
+    ) async {
+      final qr = QrCode.fromData(
+        data: 'empty color default',
+        errorCorrectLevel: QrErrorCorrectLevel.L,
+      );
+      final qrImage = QrImage(qr);
+      final painter = QrPainter.withQr(qr: qr, gapless: true);
 
-        const size = 210.0;
-        ByteData? rgba;
-        await tester.runAsync(() async {
-          final image = await painter.toImage(size);
-          rgba = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
-          image.dispose();
-        });
+      const size = 210.0;
+      ByteData? rgba;
+      await tester.runAsync(() async {
+        final image = await painter.toImage(size);
+        rgba = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+        image.dispose();
+      });
 
-        expect(rgba, isNotNull);
-        final bytes = rgba!.buffer.asUint8List();
-        final moduleSize = size / qr.moduleCount;
+      expect(rgba, isNotNull);
+      final bytes = rgba!.buffer.asUint8List();
+      final moduleSize = size / qr.moduleCount;
 
-        // Find an empty non-finder module and verify it is transparent.
-        var checkedEmpty = false;
-        for (var y = 0; y < qr.moduleCount && !checkedEmpty; y++) {
-          for (var x = 0; x < qr.moduleCount && !checkedEmpty; x++) {
-            final isFinder = (y < 7 && x < 7) ||
-                (y < 7 && x >= qr.moduleCount - 7) ||
-                (y >= qr.moduleCount - 7 && x < 7);
-            if (!isFinder && !qrImage.isDark(y, x)) {
-              final px = ((x + 0.5) * moduleSize).floor();
-              final py = ((y + 0.5) * moduleSize).floor();
-              final offset = (py * size.toInt() + px) * 4;
-              expect(bytes[offset + 3], 0);
-              checkedEmpty = true;
-            }
+      // Find an empty non-finder module and verify it is transparent.
+      var checkedEmpty = false;
+      for (var y = 0; y < qr.moduleCount && !checkedEmpty; y++) {
+        for (var x = 0; x < qr.moduleCount && !checkedEmpty; x++) {
+          final isFinder =
+              (y < 7 && x < 7) ||
+              (y < 7 && x >= qr.moduleCount - 7) ||
+              (y >= qr.moduleCount - 7 && x < 7);
+          if (!isFinder && !qrImage.isDark(y, x)) {
+            final px = ((x + 0.5) * moduleSize).floor();
+            final py = ((y + 0.5) * moduleSize).floor();
+            final offset = (py * size.toInt() + px) * 4;
+            expect(bytes[offset + 3], 0);
+            checkedEmpty = true;
           }
         }
-        expect(checkedEmpty, isTrue);
-      },
-    );
+      }
+      expect(checkedEmpty, isTrue);
+    });
 
     testWidgets(
       'custom emptyColor paints empty modules and preserves dark modules',
@@ -110,7 +101,8 @@ void main() {
         var checkedDark = false;
         for (var y = 0; y < qr.moduleCount; y++) {
           for (var x = 0; x < qr.moduleCount; x++) {
-            final isFinder = (y < 7 && x < 7) ||
+            final isFinder =
+                (y < 7 && x < 7) ||
                 (y < 7 && x >= qr.moduleCount - 7) ||
                 (y >= qr.moduleCount - 7 && x < 7);
             if (isFinder) {

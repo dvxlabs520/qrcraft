@@ -161,13 +161,13 @@ class QrEyeStyle {
 
   @override
   int get hashCode => Object.hash(
-        eyeShape,
-        color,
-        borderRadius,
-        painter,
-        gradient,
-        eyeballStyle,
-      );
+    eyeShape,
+    color,
+    borderRadius,
+    painter,
+    gradient,
+    eyeballStyle,
+  );
 
   @override
   bool operator ==(Object other) {
@@ -213,6 +213,7 @@ class QrDataModuleStyle {
   /// [dataModuleShape], [borderRadius] and the rounded outside corners, so use
   /// it to get any other shape.
   final QrDataModulePainter? painter;
+
   /// Optional gradient applied to the QR data modules.
   ///
   /// When provided, takes precedence over [color] and any global QR gradient,
@@ -240,14 +241,14 @@ class QrDataModuleStyle {
 
   @override
   int get hashCode => Object.hash(
-        dataModuleShape,
-        color,
-        borderRadius,
-        roundedOutsideCorners,
-        _outsideBorderRadius,
-        painter,
-        gradient,
-      );
+    dataModuleShape,
+    color,
+    borderRadius,
+    roundedOutsideCorners,
+    _outsideBorderRadius,
+    painter,
+    gradient,
+  );
 
   @override
   bool operator ==(Object other) {
@@ -282,9 +283,9 @@ class QrEmbeddedImageStyle {
     this.shapeColor,
     this.borderRadius = 0,
   }) : assert(
-          safeAreaMultiplier >= 0,
-          'safeAreaMultiplier must be non-negative',
-        );
+         safeAreaMultiplier >= 0,
+         'safeAreaMultiplier must be non-negative',
+       );
 
   /// The size of the image. If one dimension is zero then the other dimension
   /// will be used to scale the zero dimension based on the original image
@@ -340,16 +341,16 @@ class QrEmbeddedImageStyle {
 
   @override
   int get hashCode => Object.hash(
-        size,
-        color,
-        safeArea,
-        safeAreaMultiplier,
-        safeAreaPadding,
-        embeddedImageShape,
-        clipShape,
-        shapeColor,
-        borderRadius,
-      );
+    size,
+    color,
+    safeArea,
+    safeAreaMultiplier,
+    safeAreaPadding,
+    embeddedImageShape,
+    clipShape,
+    shapeColor,
+    borderRadius,
+  );
 
   @override
   bool operator ==(Object other) {
