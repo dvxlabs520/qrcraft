@@ -24,6 +24,9 @@ class QrEyeGeometry {
     this.gapColor = const Color(0x00000000),
     this.dotShape,
     this.dotBorderRadius,
+    this._framePaint,
+    this._dotPaint,
+    this._gapPaint,
   })  : dotColor = dotColor ?? color,
         dotShader = dotColor == null && dotShader == null
             ? shader
@@ -70,22 +73,42 @@ class QrEyeGeometry {
   /// painters follow it; a custom painter may ignore it.
   final double? dotBorderRadius;
 
+  final Paint? _framePaint;
+  final Paint? _dotPaint;
+  final Paint? _gapPaint;
+
   /// The square of the dot in the middle of the eye.
   Rect get dotBounds => bounds.deflate(2 * moduleSize);
 
   /// A paint for the frame, with its color or gradient.
-  Paint get framePaint => Paint()
-    ..color = color
-    ..shader = shader;
+  Paint get framePaint {
+    final cached = _framePaint;
+    if (cached != null) {
+      return cached;
+    }
+    final paint = Paint()..color = color;
+    if (shader != null) {
+      paint.shader = shader;
+    }
+    return paint;
+  }
 
   /// A paint for the dot in the middle, with its color or gradient.
-  Paint get dotPaint => Paint()
-    ..color = dotColor
-    ..shader = dotShader;
+  Paint get dotPaint {
+    final cached = _dotPaint;
+    if (cached != null) {
+      return cached;
+    }
+    final paint = Paint()..color = dotColor;
+    if (dotShader != null) {
+      paint.shader = dotShader;
+    }
+    return paint;
+  }
 
   /// A paint for the ring between the frame and the dot. It is the
   /// `emptyColor` of the code.
-  Paint get gapPaint => Paint()..color = gapColor;
+  Paint get gapPaint => _gapPaint ?? (Paint()..color = gapColor);
 }
 
 /// Draws the finder patterns (the three big "eyes") of a QR code.
@@ -215,8 +238,9 @@ class QrDataModuleGeometry {
     required this.isDark,
     required this.color,
     this.shader,
-    required bool Function(int row, int column) isDarkAt,
-  }) : _isDarkAt = isDarkAt;
+    required this._isDarkAt,
+    this._paint,
+  });
 
   /// The area of the module, in the coordinates of the canvas. With
   /// `gapless: true` it is a little bigger when a dark module follows, so that
@@ -247,10 +271,20 @@ class QrDataModuleGeometry {
   /// for a plain [color].
   final ui.Shader? shader;
 
+  final Paint? _paint;
+
   /// A paint with the color or gradient to fill this module with.
-  Paint get paint => Paint()
-    ..color = color
-    ..shader = shader;
+  Paint get paint {
+    final cached = _paint;
+    if (cached != null) {
+      return cached;
+    }
+    final result = Paint()..color = color;
+    if (shader != null) {
+      result.shader = shader;
+    }
+    return result;
+  }
 
   final bool Function(int row, int column) _isDarkAt;
 
@@ -390,7 +424,11 @@ class QrRoundedDataModulePainter extends QrDataModulePainter {
   }
 
   @override
-  int get hashCode => Object.hash(QrRoundedDataModulePainter, borderRadius, joined);
+  int get hashCode => Object.hash(
+        QrRoundedDataModulePainter,
+        borderRadius,
+        joined,
+      );
 
   @override
   bool operator ==(Object other) =>
