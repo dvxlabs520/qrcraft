@@ -1,6 +1,9 @@
 /*
  * QR.Flutter
  * Copyright (c) 2019 the QR.Flutter authors.
+ *
+ * qrcraft
+ * Copyright (c) 2026 DvxLabs.
  * See LICENSE for distribution and usage details.
  */
 
@@ -24,7 +27,7 @@ class QrImageView extends StatefulWidget {
   /// Create a new QR code using the [String] data and the passed options (or
   /// using the default options).
   QrImageView({
-    required String data,
+    required String this._data,
     super.key,
     this.size,
     this.padding = const EdgeInsets.all(10.0),
@@ -57,7 +60,6 @@ class QrImageView extends StatefulWidget {
           embeddedImage == null || embeddedWidget == null,
           'Cannot provide both embeddedImage and embeddedWidget',
         ),
-        _data = data,
         _bytes = null,
         _qrCode = null;
 

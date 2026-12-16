@@ -430,7 +430,10 @@ void main() {
                 emptyColor: const Color(0xFFE8F5E9),
                 dataModuleStyle: style,
                 eyeStyle: eyes,
-                embeddedWidget: const SizedBox.square(dimension: 64, child: ColoredBox(color: _pink)),
+                embeddedWidget: const SizedBox.square(
+                  dimension: 64,
+                  child: ColoredBox(color: _pink),
+                ),
                 embeddedImageStyle: const QrEmbeddedImageStyle(
                   size: Size.square(64),
                   safeArea: true,

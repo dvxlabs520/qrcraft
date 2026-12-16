@@ -1,6 +1,9 @@
 /*
  * QR.Flutter
  * Copyright (c) 2019 the QR.Flutter authors.
+ *
+ * qrcraft
+ * Copyright (c) 2026 DvxLabs.
  * See LICENSE for distribution and usage details.
  */
 

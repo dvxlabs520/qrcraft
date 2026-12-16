@@ -120,6 +120,31 @@ void main() {
         () => QrPainter(data: 'a' * 100, version: 1),
         throwsA(isA<InputTooLongException>()),
       );
+      // As in qr_flutter 4.1.0, withQr fails in the constructor (not later,
+      // when the code is painted) so a try/catch around it works.
+      final qr = QrCode(1, QrErrorCorrectLevel.L)..addData('a' * 200);
+      expect(
+        () => QrPainter.withQr(qr: qr),
+        throwsA(
+          isA<InputTooLongException>()
+              .having((e) => e.providedInput, 'providedInput', 1600)
+              .having((e) => e.inputLimit, 'inputLimit', greaterThan(0)),
+        ),
+      );
+    });
+
+    test('a QrCode that gets more data is made again', () {
+      final qr = QrCode(3, QrErrorCorrectLevel.M)..addData('one');
+      final first = QrImage(qr);
+      qr.addData(' and a lot more data than before');
+      final second = QrImage(qr);
+      List<bool> modules(QrImage image) => [
+        for (var r = 0; r < image.moduleCount; r++)
+          for (var c = 0; c < image.moduleCount; c++) image.isDark(r, c),
+      ];
+      expect(modules(second), isNot(modules(first)));
+      // Asking again gives the same picture.
+      expect(modules(QrImage(qr)), modules(second));
     });
   });
 

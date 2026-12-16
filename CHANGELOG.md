@@ -1,13 +1,13 @@
 # 1.0.0
 - First release of qrcraft.
-- Based on `qr_flutter` 4.1.0. Moving from `qr_flutter` only needs the import to change, from `package:qr_flutter/qr_flutter.dart` to `package:qrcraft/qrcraft.dart`.
-- Use `qr` `^4.0.1` (from `^3.0.1`). The public API of `qr_flutter` 4.1.0 is kept: `QrCode`, `QrImage`, `QrErrorCorrectLevel` (as numbers) and `InputTooLongException` look as they did, and the codes are the same (checked against an independent encoder for every version and level).
+- Based on `qr_flutter` 4.1.0. For most code moving from `qr_flutter` means changing the import, from `package:qr_flutter/qr_flutter.dart` to `package:qrcraft/qrcraft.dart`, but a few things in the API and in the pictures changed. Read «Breaking and behaviour changes» below.
+- Use `qr` `^4.0.1` (from `^3.0.1`). The public API of `qr_flutter` 4.1.0 is kept: `QrCode`, `QrImage`, `QrErrorCorrectLevel` (as numbers) and `InputTooLongException` keep their shape, and the codes are the same (checked against an independent encoder for every version and level).
 - Require Dart `^3.13.0` and Flutter `>=3.47.0`, which `qr` 4.0.1 needs.
 - The library no longer imports `package:flutter/material.dart`, which is deprecated.
-- Fix the code being painted bigger than its container, cutting the edges and the eyes (#104, #182, #194). The size of a module is not rounded to half a pixel any more. Codes whose module size was not a multiple of half a pixel look slightly different (a better fit); all the others render exactly the same pixels.
+- Fix the code being painted bigger than its container, cutting the edges and the eyes (#104, #182, #194). The size of a module is not rounded to half a pixel any more. Codes whose module size was not a multiple of half a pixel look slightly different (a better fit).
 - Fix `errorStateBuilder` not being shown when the data does not fit, also for `QrImageView.withQr` (#213, #229).
 - Fix the null check error in `QrPainter` (#223): the code is never `null` now.
-- Fix the eyes not drawn in some cases (#179), and draw the eye frames as filled shapes (#182, #194, #227).
+- Draw the eye frames as filled shapes (#182, #194). This may also fix the eyes that were not drawn in some cases (#179, #227); we could not reproduce those reports.
 - Add `QrPainter.padding` (based on PR #228) and `QrPainter.backgroundColor` (#172).
 - `QrPainter` repaints when `color`, `emptyColor` or `gradient` change, and the style classes compare all their fields.
 - Remove the debug print "loaded image" (PR #220).
@@ -22,6 +22,24 @@
 - Add `toImage`, `toImageData` and `toPngBytes` to `QrImageView` and `QrPainter`, and `QrExporter` to export a code without a widget (#225, #189, #170).
 - The shapes of `QrEyePainter` and `QrDataModulePainter` work with all of the above: gradients (`QrDataModuleGeometry.paint`, `QrEyeGeometry.framePaint` and `dotPaint`), the eyeball style, `emptyColor` and the clean area behind a logo.
 - New tests: the pictures are compared with the ones of `qr_flutter` 4.1.0 pixel by pixel, the codes are compared with the encoder of `zxing2`, and the pictures are read by a decoder.
+
+## Breaking and behaviour changes
+
+Compared with `qr_flutter` 4.1.0:
+
+- `QrBitBuffer` is no longer exported.
+- `InputTooLongException` is thrown at another moment and counts other units:
+  - `QrCode.fromData` and `QrCode.fromUint8List` throw it when the code is made, not when the picture is made. `QrPainter.withQr` throws it when it is made, if the `QrCode` has more data than fits. `QrImageView` does not throw: it shows `errorStateBuilder`.
+  - `providedInput` and `inputLimit` are bits of data without the headers of the code (200 characters in version 1 with level L give `1600 > 136`; `qr_flutter` 4.1.0 gave `1612 > 152`). Do not compare the text of the exception.
+- `QrValidator.validate` and `QrValidator.validateBytes` now return `QrValidationStatus.contentTooLong` with an `InputTooLongException` when the data does not fit. `qr_flutter` 4.1.0 answered `valid` for a code that could not be painted. A version that does not exist throws a `RangeError`.
+- `QrImageView.padding` and `QrEmbeddedImageStyle.safeAreaPadding` are `EdgeInsetsGeometry`. Any `EdgeInsets` still works. To read a physical side, use `padding.resolve(Directionality.of(context)).left`.
+- `QrCode.dataCache` and `QrImage.qrModules` are gone. Use `moduleCount` and `isDark(row, column)`.
+- The style classes compare all their fields with `==`, so a widget or painter repaints when any of them changes.
+- `emptyColor` is painted now: light modules and the ring of the eyes (#210).
+- The gradient of the whole code (`gradient`) no longer paints over the background.
+- The size of a module is not rounded to half a pixel (#104). If you compare screenshots, the pixels at the edges of the modules can change.
+- The code is centred in an area that is not square (for example a custom `QrPainter` or an export with different padding on each side). Before, it was not centred. The logo and the clean area behind it are centred with the code.
+- `QrPainter.padding` and the `padding` of `toPicture`, `toImage`, `toImageData` and `toPngBytes` add up when both are used.
 
 # 4.1.0
 - Bump `qr` dependency (from `^3.0.0` to `^3.0.1`).

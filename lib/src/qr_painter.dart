@@ -1,6 +1,9 @@
 /*
  * QR.Flutter
  * Copyright (c) 2019 the QR.Flutter authors.
+ *
+ * qrcraft
+ * Copyright (c) 2026 DvxLabs.
  * See LICENSE for distribution and usage details.
  */
 
@@ -52,6 +55,7 @@ class QrPainter extends CustomPainter {
         ),
         assert(padding >= 0, 'The padding cannot be negative'),
         _qr = _validatedQr(data, version, errorCorrectionLevel) {
+    _qrImage = QrImage(_qr);
   }
 
   /// Create a new QrPainter with a pre-validated/created [QrCode] object. This
@@ -75,6 +79,9 @@ class QrPainter extends CustomPainter {
         _qr = qr,
         version = qr.typeNumber,
         errorCorrectionLevel = qr.errorCorrectLevel {
+    // Made here, not when the code is first painted, so that a code with more
+    // data than fits throws an InputTooLongException from the constructor.
+    _qrImage = QrImage(_qr);
   }
 
   /// The QR code version.
@@ -123,6 +130,10 @@ class QrPainter extends CustomPainter {
   /// The margin, in logical pixels, that is left empty around the code on every
   /// side. The code is made smaller to leave this room, so the painter never
   /// paints outside of the area it is given.
+  ///
+  /// This is not the `padding` of [toPicture], [toImage], [toImageData] and
+  /// [toPngBytes]: those leave a margin around the area the painter paints in,
+  /// so when both are used the two margins add up.
   final double padding;
 
   /// The color that fills the whole area of the painter (including the
@@ -139,7 +150,7 @@ class QrPainter extends CustomPainter {
   final QrCode _qr;
 
   /// QR Image renderer
-  late final QrImage _qrImage = QrImage(_qr);
+  late final QrImage _qrImage;
 
   /// This is the version (after calculating) that we will use if the user has
   /// requested the 'auto' version.
@@ -202,8 +213,25 @@ class QrPainter extends CustomPainter {
     }
   }
 
+  /// Paints the code in the middle of [size]. The code is a square as long as
+  /// the shortest side, so in an area that is not square it is centered, and
+  /// the logo and its clean area are placed over the code, not over the whole
+  /// area.
   void _paintCode(Canvas canvas, Size size) {
+    final side = size.shortestSide;
+    final dx = (size.width - side) / 2;
+    final dy = (size.height - side) / 2;
+    if (dx == 0 && dy == 0) {
+      _paintSquareCode(canvas, size);
+      return;
+    }
+    canvas.save();
+    canvas.translate(dx, dy);
+    _paintSquareCode(canvas, Size.square(side));
+    canvas.restore();
+  }
 
+  void _paintSquareCode(Canvas canvas, Size size) {
     final paintMetrics = _PaintMetrics(
       containerSize: size.shortestSide,
       moduleCount: _qr.moduleCount,

@@ -1,3 +1,9 @@
+/*
+ * qrcraft
+ * Copyright (c) 2026 DvxLabs.
+ * See LICENSE for distribution and usage details.
+ */
+
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
