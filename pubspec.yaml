@@ -17,6 +17,8 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  # Pure Dart QR decoder, used to check that the generated codes can be read.
+  zxing2: ^0.2.4
 
 flutter:
   uses-material-design: false
