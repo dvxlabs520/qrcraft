@@ -83,10 +83,10 @@ void main() {
 }
 
 class _Diff {
-  _Diff(
-    this.sameSize,
-    this.differentPixels,
-    this.totalPixels, {
+  _Diff({
+    required this.sameSize,
+    required this.differentPixels,
+    required this.totalPixels,
     this.maxChannelDifference = 0,
     this.firstDifferences = const [],
   });
@@ -112,7 +112,7 @@ class _Diff {
 
 _Diff _compare(Rendered a, Rendered b) {
   if (a.width != b.width || a.height != b.height) {
-    return _Diff(false, 0, 0);
+    return _Diff(sameSize: false, differentPixels: 0, totalPixels: 0);
   }
   var different = 0;
   var maxDelta = 0;
@@ -137,9 +137,9 @@ _Diff _compare(Rendered a, Rendered b) {
     }
   }
   return _Diff(
-    true,
-    different,
-    a.width * a.height,
+    sameSize: true,
+    differentPixels: different,
+    totalPixels: a.width * a.height,
     maxChannelDifference: maxDelta,
     firstDifferences: first,
   );
