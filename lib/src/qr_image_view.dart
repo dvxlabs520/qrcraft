@@ -13,6 +13,7 @@ import 'package:flutter/widgets.dart';
 import 'input_too_long_exception.dart';
 import 'qr_code.dart';
 import 'qr_error_correct_level.dart';
+import 'qr_exporter.dart';
 import 'qr_painter.dart';
 import 'qr_versions.dart';
 import 'types.dart';
@@ -28,6 +29,7 @@ class QrImageView extends StatefulWidget {
     this.size,
     this.padding = const EdgeInsets.all(10.0),
     this.backgroundColor = const Color(0x00000000),
+    this.emptyColor,
     @Deprecated('use colors in eyeStyle and dataModuleStyle instead')
     this.foregroundColor = const Color(0xFF000000),
     this.version = QrVersions.auto,
@@ -36,6 +38,7 @@ class QrImageView extends StatefulWidget {
     this.constrainErrorBounds = true,
     this.gapless = true,
     this.embeddedImage,
+    this.embeddedWidget,
     this.embeddedImageStyle = const QrEmbeddedImageStyle(),
     this.semanticsLabel = 'qr code',
     this.eyeStyle = const QrEyeStyle(
@@ -46,9 +49,13 @@ class QrImageView extends StatefulWidget {
     ),
     this.embeddedImageEmitsError = false,
     this.gradient,
-  }) : assert(
-        QrVersions.isSupportedVersion(version),
-        'QR code version $version is not supported',
+  })  : assert(
+          QrVersions.isSupportedVersion(version),
+          'QR code version $version is not supported',
+        ),
+        assert(
+          embeddedImage == null || embeddedWidget == null,
+          'Cannot provide both embeddedImage and embeddedWidget',
         ),
         _data = data,
         _bytes = null,
@@ -63,6 +70,7 @@ class QrImageView extends StatefulWidget {
     this.size,
     this.padding = const EdgeInsets.all(10.0),
     this.backgroundColor = const Color(0x00000000),
+    this.emptyColor,
     @Deprecated('use colors in eyeStyle and dataModuleStyle instead')
     this.foregroundColor = const Color(0xFF000000),
     this.version = QrVersions.auto,
@@ -71,6 +79,7 @@ class QrImageView extends StatefulWidget {
     this.constrainErrorBounds = true,
     this.gapless = true,
     this.embeddedImage,
+    this.embeddedWidget,
     this.embeddedImageStyle = const QrEmbeddedImageStyle(),
     this.semanticsLabel = 'qr code',
     this.eyeStyle = const QrEyeStyle(
@@ -81,9 +90,13 @@ class QrImageView extends StatefulWidget {
     ),
     this.embeddedImageEmitsError = false,
     this.gradient,
-  }) : assert(
-        QrVersions.isSupportedVersion(version),
-        'QR code version $version is not supported',
+  })  : assert(
+          QrVersions.isSupportedVersion(version),
+          'QR code version $version is not supported',
+        ),
+        assert(
+          embeddedImage == null || embeddedWidget == null,
+          'Cannot provide both embeddedImage and embeddedWidget',
         ),
         _data = null,
         _bytes = data,
@@ -97,6 +110,7 @@ class QrImageView extends StatefulWidget {
     this.size,
     this.padding = const EdgeInsets.all(10.0),
     this.backgroundColor = const Color(0x00000000),
+    this.emptyColor,
     @Deprecated('use colors in eyeStyle and dataModuleStyle instead')
     this.foregroundColor = const Color(0xFF000000),
     this.version = QrVersions.auto,
@@ -105,6 +119,7 @@ class QrImageView extends StatefulWidget {
     this.constrainErrorBounds = true,
     this.gapless = true,
     this.embeddedImage,
+    this.embeddedWidget,
     this.embeddedImageStyle = const QrEmbeddedImageStyle(),
     this.semanticsLabel = 'qr code',
     this.eyeStyle = const QrEyeStyle(
@@ -117,9 +132,13 @@ class QrImageView extends StatefulWidget {
     ),
     this.embeddedImageEmitsError = false,
     this.gradient,
-  }) : assert(
-        QrVersions.isSupportedVersion(version),
-        'QR code version $version is not supported',
+  })  : assert(
+          QrVersions.isSupportedVersion(version),
+          'QR code version $version is not supported',
+        ),
+        assert(
+          embeddedImage == null || embeddedWidget == null,
+          'Cannot provide both embeddedImage and embeddedWidget',
         ),
         _data = null,
         _bytes = null,
@@ -137,11 +156,18 @@ class QrImageView extends StatefulWidget {
   /// The background color of the final QR code widget.
   final Color backgroundColor;
 
+  /// The color used to paint empty (light) modules of the QR code.
+  ///
+  /// When `null` (the default), empty modules are left transparent so
+  /// [backgroundColor] shows through.
+  final Color? emptyColor;
+
   /// The foreground color of the final QR code widget.
   @Deprecated('use colors in eyeStyle and dataModuleStyle instead')
   final Color foregroundColor;
 
-  /// The gradient for all (dataModule and eye)
+  /// Optional global gradient applied to both data modules and finder pattern
+  /// eyes unless overridden by [dataModuleStyle] or [eyeStyle].
   final Gradient? gradient;
 
   /// The QR code version to use.
@@ -151,7 +177,10 @@ class QrImageView extends StatefulWidget {
   final int errorCorrectionLevel;
 
   /// The external padding between the edge of the widget and the content.
-  final EdgeInsets padding;
+  ///
+  /// Accepts any [EdgeInsetsGeometry], including [EdgeInsetsDirectional],
+  /// which is resolved using the ambient [Directionality].
+  final EdgeInsetsGeometry padding;
 
   /// The intended size of the widget.
   final double? size;
@@ -178,6 +207,16 @@ class QrImageView extends StatefulWidget {
   /// be added to the center of the QR code.
   final ImageProvider? embeddedImage;
 
+  /// A custom widget to embed as a centered overlay in the QR code instead of
+  /// [embeddedImage].
+  ///
+  /// Cannot be provided together with [embeddedImage]. Use
+  /// [embeddedImageStyle] to configure its size (defaults to 25% of the QR
+  /// area), clean cutout ([QrEmbeddedImageStyle.safeArea] and
+  /// [QrEmbeddedImageStyle.safeAreaPadding]), background shape, and clipping
+  /// ([QrEmbeddedImageStyle.clipShape]).
+  final Widget? embeddedWidget;
+
   /// Styling options for the image overlay.
   final QrEmbeddedImageStyle embeddedImageStyle;
 
@@ -197,6 +236,126 @@ class QrImageView extends StatefulWidget {
 
   /// Styling option for QR data module.
   final QrDataModuleStyle dataModuleStyle;
+
+  /// Exports this [QrImageView] configuration to a [ui.Image].
+  ///
+  /// Uses [size] if provided, otherwise falls back to [QrImageView.size].
+  /// Respects [backgroundColor], [padding], [emptyColor], [gradient],
+  /// [eyeStyle], [dataModuleStyle], [embeddedImage], and [embeddedImageStyle].
+  ///
+  /// Note: when [embeddedWidget] is set, off-screen export renders the QR
+  /// matrix (including the [QrEmbeddedImageStyle.safeArea] cutout if enabled)
+  /// without rasterizing the live widget tree. Wrap [QrImageView] in a
+  /// [RepaintBoundary] if you need to capture an interactive [embeddedWidget].
+  Future<ui.Image> toImage({
+    double? size,
+    double pixelRatio = 1.0,
+    TextDirection textDirection = TextDirection.ltr,
+    ImageConfiguration? imageConfiguration,
+  }) {
+    final effectiveSize = size ?? this.size;
+    if (effectiveSize == null || effectiveSize <= 0) {
+      throw ArgumentError(
+        'Provide a positive size parameter or set QrImageView.size.',
+      );
+    }
+    Size? exclusionSize;
+    if (embeddedWidget != null) {
+      final resolvedPadding = padding.resolve(textDirection);
+      final paintWidth = (effectiveSize - resolvedPadding.horizontal)
+          .clamp(0.0, double.infinity);
+      final paintHeight = (effectiveSize - resolvedPadding.vertical)
+          .clamp(0.0, double.infinity);
+      final requested = embeddedImageStyle.size;
+      if (requested != null && !requested.isEmpty) {
+        exclusionSize = requested;
+      } else if (requested != null && requested.longestSide > 0) {
+        exclusionSize = Size.square(requested.longestSide);
+      } else {
+        exclusionSize = Size.square(
+          0.25 * Size(paintWidth, paintHeight).shortestSide,
+        );
+      }
+    }
+    var qr = _qrCode;
+    final bytes = _bytes;
+    if (bytes != null) {
+      final result = QrValidator.validateBytes(
+        data: bytes,
+        version: version,
+        errorCorrectionLevel: errorCorrectionLevel,
+      );
+      if (!result.isValid) {
+        throw result.error ?? StateError('The QR code could not be created');
+      }
+      qr = result.qrCode;
+    }
+    return QrExporter.toImage(
+      size: effectiveSize,
+      data: _data,
+      qr: qr,
+      pixelRatio: pixelRatio,
+      version: version,
+      errorCorrectionLevel: errorCorrectionLevel,
+      backgroundColor: backgroundColor,
+      emptyColor: emptyColor ?? const Color(0x00ffffff),
+      padding: padding,
+      textDirection: textDirection,
+      gapless: gapless,
+      embeddedImageProvider: embeddedImage,
+      imageConfiguration: imageConfiguration,
+      embeddedImageStyle: embeddedImageStyle,
+      embeddedExclusionSize: exclusionSize,
+      eyeStyle: eyeStyle,
+      dataModuleStyle: dataModuleStyle,
+      gradient: gradient,
+      // ignore: deprecated_member_use_from_same_package
+      color: foregroundColor,
+    );
+  }
+
+  /// Exports this [QrImageView] configuration to [ByteData] in the given
+  /// [format] (defaults to [ui.ImageByteFormat.png]).
+  Future<ByteData?> toImageData({
+    double? size,
+    double pixelRatio = 1.0,
+    ui.ImageByteFormat format = ui.ImageByteFormat.png,
+    TextDirection textDirection = TextDirection.ltr,
+    ImageConfiguration? imageConfiguration,
+  }) async {
+    final image = await toImage(
+      size: size,
+      pixelRatio: pixelRatio,
+      textDirection: textDirection,
+      imageConfiguration: imageConfiguration,
+    );
+    try {
+      return await image.toByteData(format: format);
+    } finally {
+      image.dispose();
+    }
+  }
+
+  /// Exports this [QrImageView] configuration directly to PNG bytes
+  /// ([Uint8List]).
+  Future<Uint8List?> toPngBytes({
+    double? size,
+    double pixelRatio = 1.0,
+    TextDirection textDirection = TextDirection.ltr,
+    ImageConfiguration? imageConfiguration,
+  }) async {
+    final data = await toImageData(
+      size: size,
+      pixelRatio: pixelRatio,
+      format: ui.ImageByteFormat.png,
+      textDirection: textDirection,
+      imageConfiguration: imageConfiguration,
+    );
+    if (data == null) {
+      return null;
+    }
+    return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+  }
 
   @override
   State<QrImageView> createState() => _QrImageViewState();
@@ -251,18 +410,18 @@ class _QrImageViewState extends State<QrImageView> {
                 debugPrint('snapshot error: ${snapshot.error}');
                 return widget.embeddedImageEmitsError
                     ? _errorWidget(context, constraints, snapshot.error)
-                    : _qrWidget(null, widgetSize);
+                    : _qrWidget(context, null, widgetSize);
               }
               if (snapshot.hasData) {
                 final loadedImage = snapshot.data;
-                return _qrWidget(loadedImage, widgetSize);
+                return _qrWidget(context, loadedImage, widgetSize);
               } else {
                 return Container();
               }
             },
           );
         } else {
-          return _qrWidget(null, widgetSize);
+          return _qrWidget(context, null, widgetSize);
         }
       },
     );
@@ -286,24 +445,86 @@ class _QrImageViewState extends State<QrImageView> {
     );
   }
 
-  Widget _qrWidget(ui.Image? image, double edgeLength) {
+  Size _resolveEmbeddedWidgetSize(Size paintSize) {
+    final requested = widget.embeddedImageStyle.size;
+    if (requested != null && !requested.isEmpty) {
+      return requested;
+    }
+    if (requested != null && requested.longestSide > 0) {
+      return Size.square(requested.longestSide);
+    }
+    return Size.square(0.25 * paintSize.shortestSide);
+  }
+
+  Widget _clipEmbeddedWidget(Widget child) {
+    switch (widget.embeddedImageStyle.clipShape) {
+      case EmbeddedImageShape.circle:
+        return ClipOval(child: child);
+      case EmbeddedImageShape.square:
+        final radius = widget.embeddedImageStyle.borderRadius;
+        if (radius > 0) {
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(radius),
+            child: child,
+          );
+        }
+        return ClipRect(child: child);
+      case EmbeddedImageShape.none:
+        return child;
+    }
+  }
+
+  Widget _qrWidget(BuildContext context, ui.Image? image, double edgeLength) {
+    Size? exclusionSize;
+    if (widget.embeddedWidget != null) {
+      final resolvedPadding = widget.padding.resolve(
+        Directionality.maybeOf(context),
+      );
+      final paintWidth =
+          (edgeLength - resolvedPadding.horizontal).clamp(0.0, double.infinity);
+      final paintHeight =
+          (edgeLength - resolvedPadding.vertical).clamp(0.0, double.infinity);
+      exclusionSize = _resolveEmbeddedWidgetSize(Size(paintWidth, paintHeight));
+    }
+
     final painter = QrPainter.withQr(
       qr: _qr!,
       // ignore: deprecated_member_use_from_same_package
       color: widget.foregroundColor,
+      emptyColor: widget.emptyColor ?? const Color(0x00ffffff),
       gapless: widget.gapless,
       embeddedImageStyle: widget.embeddedImageStyle,
       embeddedImage: image,
+      embeddedExclusionSize: exclusionSize,
       eyeStyle: widget.eyeStyle,
       dataModuleStyle: widget.dataModuleStyle,
-      gradient: widget.gradient
+      gradient: widget.gradient,
     );
+
+    final Widget contentChild;
+    if (widget.embeddedWidget != null) {
+      contentChild = Stack(
+        alignment: Alignment.center,
+        children: <Widget>[
+          Positioned.fill(child: CustomPaint(painter: painter)),
+          SizedBox.fromSize(
+            size: exclusionSize,
+            child: _clipEmbeddedWidget(
+              Center(child: widget.embeddedWidget),
+            ),
+          ),
+        ],
+      );
+    } else {
+      contentChild = CustomPaint(painter: painter);
+    }
+
     return _QrContentView(
       edgeLength: edgeLength,
       backgroundColor: widget.backgroundColor,
       padding: widget.padding,
       semanticsLabel: widget.semanticsLabel,
-      child: CustomPaint(painter: painter),
+      child: contentChild,
     );
   }
 
@@ -378,7 +599,7 @@ class _QrContentView extends StatelessWidget {
   final Color? backgroundColor;
 
   /// The padding that surrounds the child widget.
-  final EdgeInsets? padding;
+  final EdgeInsetsGeometry? padding;
 
   /// The child widget.
   final Widget child;
@@ -396,7 +617,7 @@ class _QrContentView extends StatelessWidget {
         height: edgeLength,
         color: backgroundColor,
         child: Padding(
-          padding: padding!,
+          padding: padding!.resolve(Directionality.maybeOf(context)),
           child: child,
         ),
       ),

@@ -6,10 +6,10 @@
 
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
-import 'package:flutter/services.dart';
 
 import 'errors.dart';
 import 'qr_code.dart';
@@ -36,13 +36,11 @@ class QrPainter extends CustomPainter {
     this.errorCorrectionLevel = QrErrorCorrectLevel.L,
     @Deprecated('use colors in eyeStyle and dataModuleStyle instead')
     this.color = _qrDefaultColor,
-    @Deprecated(
-      'You should use the background color value of your container widget',
-    )
     this.emptyColor = _qrDefaultEmptyColor,
     this.gapless = false,
     this.embeddedImage,
     this.embeddedImageStyle = const QrEmbeddedImageStyle(),
+    this.embeddedExclusionSize,
     this.eyeStyle = const QrEyeStyle(),
     this.dataModuleStyle = const QrDataModuleStyle(),
     this.gradient,
@@ -63,13 +61,11 @@ class QrPainter extends CustomPainter {
     required QrCode qr,
     @Deprecated('use colors in eyeStyle and dataModuleStyle instead')
     this.color = _qrDefaultColor,
-    @Deprecated(
-      'You should use the background color value of your container widget',
-    )
     this.emptyColor = _qrDefaultEmptyColor,
     this.gapless = false,
     this.embeddedImage,
     this.embeddedImageStyle = const QrEmbeddedImageStyle(),
+    this.embeddedExclusionSize,
     this.eyeStyle = const QrEyeStyle(),
     this.dataModuleStyle = const QrDataModuleStyle(),
     this.gradient,
@@ -91,13 +87,17 @@ class QrPainter extends CustomPainter {
   @Deprecated('use colors in eyeStyle and dataModuleStyle instead')
   final Color color;
 
-  /// The gradient for all (dataModuleShape, eyeShape, embeddedImageShape)
+  /// Optional global gradient applied to both data modules and finder pattern
+  /// eyes unless overridden by [dataModuleStyle] or [eyeStyle].
   final Gradient? gradient;
 
-  /// The color of the non-squares (background).
-  @Deprecated(
-      'You should use the background color value of your container widget')
-  final Color emptyColor; // the other color
+  /// The color used to paint empty (light) modules and the inner ring of
+  /// finder patterns.
+  ///
+  /// Defaults to transparent (`Color(0x00ffffff)`), in which case empty
+  /// modules are skipped and only dark modules are painted.
+  final Color emptyColor;
+
   /// If set to false, the painter will leave a 1px gap between each of the
   /// squares.
   final bool gapless;
@@ -108,6 +108,11 @@ class QrPainter extends CustomPainter {
 
   /// Styling options for the image overlay.
   final QrEmbeddedImageStyle embeddedImageStyle;
+
+  /// Optional size of a centered exclusion zone (for example, an embedded
+  /// widget overlay) used to compute [embeddedImageStyle]'s safe area cutout
+  /// and background shape when [embeddedImage] is `null`.
+  final Size? embeddedExclusionSize;
 
   /// Styling option for QR Eye ball and frame.
   final QrEyeStyle eyeStyle;
@@ -231,50 +236,55 @@ class QrPainter extends CustomPainter {
 //            paintMetrics.innerContentSize, paintMetrics.innerContentSize),
 //        paint);
 
-    Size? embeddedImageSize;
-    Offset? embeddedImagePosition;
-    Offset? safeAreaPosition;
+    Size? overlaySize;
+    Offset? overlayPosition;
     Rect? safeAreaRect;
+    final useCircularSafeArea = _useCircularSafeArea;
     if (embeddedImage != null) {
       final originalSize = Size(
         embeddedImage!.width.toDouble(),
         embeddedImage!.height.toDouble(),
       );
       final requestedSize = embeddedImageStyle.size;
-      embeddedImageSize = _scaledAspectSize(size, originalSize, requestedSize);
-      embeddedImagePosition = Offset(
-        (size.width - embeddedImageSize.width) / 2.0,
-        (size.height - embeddedImageSize.height) / 2.0,
+      overlaySize = _scaledAspectSize(size, originalSize, requestedSize);
+    } else if (embeddedExclusionSize != null) {
+      if (!embeddedExclusionSize!.isEmpty) {
+        overlaySize = embeddedExclusionSize;
+      } else if (_hasOneNonZeroSide(embeddedExclusionSize!)) {
+        overlaySize = Size.square(embeddedExclusionSize!.longestSide);
+      } else {
+        overlaySize = Size.square(0.25 * size.shortestSide);
+      }
+    }
+
+    if (overlaySize != null) {
+      overlayPosition = Offset(
+        (size.width - overlaySize.width) / 2.0,
+        (size.height - overlaySize.height) / 2.0,
       );
-      if(embeddedImageStyle.safeArea) {
-        final safeAreaMultiplier = embeddedImageStyle.safeAreaMultiplier;
-        safeAreaPosition = Offset(
-          (size.width - embeddedImageSize.width * safeAreaMultiplier) / 2.0,
-          (size.height - embeddedImageSize.height * safeAreaMultiplier) / 2.0,
-        );
-        safeAreaRect = Rect.fromLTWH(
-          safeAreaPosition.dx,
-          safeAreaPosition.dy,
-          embeddedImageSize.width * safeAreaMultiplier,
-          embeddedImageSize.height * safeAreaMultiplier,
+      if (embeddedImageStyle.safeArea) {
+        safeAreaRect = _computeSafeAreaRect(
+          size,
+          overlaySize,
+          embeddedImageStyle,
         );
       }
 
-      if(embeddedImageStyle.embeddedImageShape != EmbeddedImageShape.none) {
-        final color = _priorityColor(embeddedImageStyle.shapeColor);
+      if (embeddedImageStyle.embeddedImageShape != EmbeddedImageShape.none) {
+        final shapeColor = embeddedImageStyle.shapeColor ?? color;
 
         final squareRect = Rect.fromLTWH(
-          embeddedImagePosition.dx,
-          embeddedImagePosition.dy,
-          embeddedImageSize.width,
-          embeddedImageSize.height,
+          overlayPosition.dx,
+          overlayPosition.dy,
+          overlaySize.width,
+          overlaySize.height,
         );
 
-        final paint = Paint()..color = color;
+        final paint = Paint()..color = shapeColor;
 
-        switch(embeddedImageStyle.embeddedImageShape) {
+        switch (embeddedImageStyle.embeddedImageShape) {
           case EmbeddedImageShape.square:
-            if(embeddedImageStyle.borderRadius > 0) {
+            if (embeddedImageStyle.borderRadius > 0) {
               final roundedRect = RRect.fromRectAndRadius(
                 squareRect,
                 Radius.circular(embeddedImageStyle.borderRadius),
@@ -285,11 +295,13 @@ class QrPainter extends CustomPainter {
             }
             break;
           case EmbeddedImageShape.circle:
-            final roundedRect = RRect.fromRectAndRadius(squareRect,
-                Radius.circular(squareRect.width / 2));
+            final roundedRect = RRect.fromRectAndRadius(
+              squareRect,
+              Radius.circular(squareRect.width / 2),
+            );
             canvas.drawRRect(roundedRect, paint);
             break;
-          default:
+          case EmbeddedImageShape.none:
             break;
         }
       }
@@ -298,10 +310,27 @@ class QrPainter extends CustomPainter {
     final gap = !gapless ? _gapSize : 0;
     // get the painters for the pixel information
     final pixelPaint = _pixelPaint;
-    pixelPaint.color = _priorityColor(dataModuleStyle.color);
+    final moduleGradient = dataModuleStyle.gradient ?? gradient;
+    ui.Shader? moduleShader;
+    if (moduleGradient != null) {
+      final qrBounds = Rect.fromLTWH(
+        paintMetrics.inset,
+        paintMetrics.inset,
+        paintMetrics.innerContentSize,
+        paintMetrics.innerContentSize,
+      );
+      moduleShader = moduleGradient.createShader(qrBounds);
+      pixelPaint
+        ..shader = moduleShader
+        ..color = _qrDefaultColor;
+    } else {
+      pixelPaint
+        ..shader = null
+        ..color = dataModuleStyle.color ?? color;
+    }
 
-    final emptyPixelPaint = _emptyPixelPaint;
-    emptyPixelPaint.color = _qrDefaultEmptyColor;
+    final emptyPixelPaint = _emptyPixelPaint..color = emptyColor;
+    final hasEmptyColor = emptyColor.a > 0;
 
     final borderRadius = Radius
         .circular(dataModuleStyle.borderRadius);
@@ -317,24 +346,55 @@ class QrPainter extends CustomPainter {
         }
         final isDark = _qrImage.isDark(y, x);
         final customPainter = dataModuleStyle.painter;
+        if (customPainter == null) {
+          if (!isDark && !hasEmptyColor && !isRoundedOutsideCorners) {
+            continue;
+          }
+        } else if (!isDark &&
+            !hasEmptyColor &&
+            !customPainter.paintsLightModules) {
+          continue;
+        }
+        // Check safe area against the un-tweaked module cell so gapless
+        // sub-pixel extensions do not asymmetrically clip neighboring modules.
+        final cellRect = _createModuleCellRect(paintMetrics, x, y, gap);
+        if (_isInSafeArea(
+          cellRect,
+          safeAreaRect,
+          circular: useCircularSafeArea,
+        )) {
+          continue;
+        }
         if (customPainter != null) {
-          if (!isDark && !customPainter.paintsLightModules) {
-            continue;
-          }
-          final rect = _createDataModuleRect(paintMetrics, x, y, gap);
-          if (embeddedImageStyle.safeArea &&
-              safeAreaRect?.overlaps(rect) == true) {
-            continue;
-          }
+          // The painter gets the same color, gradient and emptyColor as the
+          // built in shapes: light modules are only given to it when it asks
+          // for them or when the code has a visible emptyColor.
           customPainter.paint(
             canvas,
             QrDataModuleGeometry(
-              bounds: rect,
+              bounds: isDark
+                  ? _createDataModuleRect(
+                      paintMetrics,
+                      x,
+                      y,
+                      gap,
+                      safeAreaRect: safeAreaRect,
+                      circularSafeArea: useCircularSafeArea,
+                    )
+                  : _createEmptyModuleRect(
+                      paintMetrics,
+                      x,
+                      y,
+                      gap,
+                      safeAreaRect: safeAreaRect,
+                      circularSafeArea: useCircularSafeArea,
+                    ),
               row: y,
               column: x,
               moduleCount: _qr.moduleCount,
               isDark: isDark,
-              color: pixelPaint.color,
+              color: isDark ? pixelPaint.color : emptyColor,
+              shader: isDark ? moduleShader : null,
               isDarkAt: (row, column) => _isDarkOnSide(
                 column,
                 row,
@@ -346,146 +406,366 @@ class QrPainter extends CustomPainter {
           );
           continue;
         }
-        final paint = isDark ? pixelPaint : emptyPixelPaint;
-        if (!isDark && !isRoundedOutsideCorners) {
+        // paint a pixel
+        final squareRect = isDark
+            ? _createDataModuleRect(
+                paintMetrics,
+                x,
+                y,
+                gap,
+                safeAreaRect: safeAreaRect,
+                circularSafeArea: useCircularSafeArea,
+              )
+            : _createEmptyModuleRect(
+                paintMetrics,
+                x,
+                y,
+                gap,
+                safeAreaRect: safeAreaRect,
+                circularSafeArea: useCircularSafeArea,
+              );
+        if (!isDark) {
+          if (hasEmptyColor) {
+            switch (dataModuleStyle.dataModuleShape) {
+              case QrDataModuleShape.square:
+                canvas.drawRect(squareRect, emptyPixelPaint);
+                break;
+              case QrDataModuleShape.circle:
+                final roundedRect = RRect.fromRectAndRadius(
+                  squareRect,
+                  Radius.circular(squareRect.width / 2),
+                );
+                canvas.drawRRect(roundedRect, emptyPixelPaint);
+                break;
+            }
+          }
+          if (isRoundedOutsideCorners &&
+              dataModuleStyle.dataModuleShape == QrDataModuleShape.square &&
+              dataModuleStyle.borderRadius > 0) {
+            final isDarkLeft = _isDarkOnSide(
+              x - 1,
+              y,
+              safeAreaRect,
+              paintMetrics,
+              gap,
+            );
+            final isDarkTop = _isDarkOnSide(
+              x,
+              y - 1,
+              safeAreaRect,
+              paintMetrics,
+              gap,
+            );
+            final isDarkRight = _isDarkOnSide(
+              x + 1,
+              y,
+              safeAreaRect,
+              paintMetrics,
+              gap,
+            );
+            final isDarkBottom = _isDarkOnSide(
+              x,
+              y + 1,
+              safeAreaRect,
+              paintMetrics,
+              gap,
+            );
+            final isDarkTopLeft = _isDarkOnSide(
+              x - 1,
+              y - 1,
+              safeAreaRect,
+              paintMetrics,
+              gap,
+            );
+            final isDarkTopRight = _isDarkOnSide(
+              x + 1,
+              y - 1,
+              safeAreaRect,
+              paintMetrics,
+              gap,
+            );
+            final isDarkBottomLeft = _isDarkOnSide(
+              x - 1,
+              y + 1,
+              safeAreaRect,
+              paintMetrics,
+              gap,
+            );
+            final isDarkBottomRight = _isDarkOnSide(
+              x + 1,
+              y + 1,
+              safeAreaRect,
+              paintMetrics,
+              gap,
+            );
+
+            // The corners are cut out of the rect that a dark module would
+            // have, as they always were.
+            final cornerRect = _createDataModuleRect(
+              paintMetrics,
+              x,
+              y,
+              gap,
+              safeAreaRect: safeAreaRect,
+              circularSafeArea: useCircularSafeArea,
+            );
+            final roundedRect = RRect.fromRectAndCorners(
+              cornerRect,
+              topLeft: isDarkTop && isDarkLeft && isDarkTopLeft
+                  ? outsideBorderRadius
+                  : Radius.zero,
+              topRight: isDarkTop && isDarkRight && isDarkTopRight
+                  ? outsideBorderRadius
+                  : Radius.zero,
+              bottomLeft: isDarkBottom && isDarkLeft && isDarkBottomLeft
+                  ? outsideBorderRadius
+                  : Radius.zero,
+              bottomRight: isDarkBottom && isDarkRight && isDarkBottomRight
+                  ? outsideBorderRadius
+                  : Radius.zero,
+            );
+            canvas.drawPath(
+              Path.combine(
+                PathOperation.difference,
+                Path()..addRect(cornerRect),
+                Path()
+                  ..addRRect(roundedRect)
+                  ..close(),
+              ),
+              pixelPaint,
+            );
+          }
           continue;
         }
-        // paint a pixel
-        final squareRect = _createDataModuleRect(paintMetrics, x, y, gap);
-        // check safeArea
-        if(embeddedImageStyle.safeArea
-            && safeAreaRect?.overlaps(squareRect) == true) continue;
-        switch(dataModuleStyle.dataModuleShape) {
+        switch (dataModuleStyle.dataModuleShape) {
           case QrDataModuleShape.square:
-            if(dataModuleStyle.borderRadius > 0) {
-
+            if (dataModuleStyle.borderRadius > 0) {
               // If pixel isDark == true and outside safe area
-              // than can't be rounded
-              final isDarkLeft = _isDarkOnSide(x - 1, y,
-                  safeAreaRect, paintMetrics, gap);
-              final isDarkTop = _isDarkOnSide(x, y - 1,
-                  safeAreaRect, paintMetrics, gap);
-              final isDarkRight =  _isDarkOnSide(x + 1, y,
-                  safeAreaRect, paintMetrics, gap);
-              final isDarkBottom =  _isDarkOnSide(x, y + 1,
-                  safeAreaRect, paintMetrics, gap);
+              // then can't be rounded
+              final isDarkLeft = _isDarkOnSide(
+                x - 1,
+                y,
+                safeAreaRect,
+                paintMetrics,
+                gap,
+              );
+              final isDarkTop = _isDarkOnSide(
+                x,
+                y - 1,
+                safeAreaRect,
+                paintMetrics,
+                gap,
+              );
+              final isDarkRight = _isDarkOnSide(
+                x + 1,
+                y,
+                safeAreaRect,
+                paintMetrics,
+                gap,
+              );
+              final isDarkBottom = _isDarkOnSide(
+                x,
+                y + 1,
+                safeAreaRect,
+                paintMetrics,
+                gap,
+              );
 
-              if(!isDark && isRoundedOutsideCorners) {
-                final isDarkTopLeft =  _isDarkOnSide(x - 1, y - 1,
-                    safeAreaRect, paintMetrics, gap);;
-                final isDarkTopRight =  _isDarkOnSide(x + 1, y - 1,
-                    safeAreaRect, paintMetrics, gap);;
-                final isDarkBottomLeft =  _isDarkOnSide(x - 1, y + 1,
-                    safeAreaRect, paintMetrics, gap);;
-                final isDarkBottomRight =  _isDarkOnSide(x + 1, y + 1,
-                    safeAreaRect, paintMetrics, gap);;
-
-                final roundedRect = RRect.fromRectAndCorners(
-                  squareRect,
-                  topLeft: isDarkTop && isDarkLeft && isDarkTopLeft
-                      ? outsideBorderRadius
-                      : Radius.zero,
-                  topRight: isDarkTop && isDarkRight && isDarkTopRight
-                      ? outsideBorderRadius
-                      : Radius.zero,
-                  bottomLeft: isDarkBottom && isDarkLeft && isDarkBottomLeft
-                      ? outsideBorderRadius
-                      : Radius.zero,
-                  bottomRight: isDarkBottom && isDarkRight && isDarkBottomRight
-                      ? outsideBorderRadius
-                      : Radius.zero,
-                );
-                canvas.drawPath(
-                  Path.combine(
-                    PathOperation.difference,
-                    Path()..addRect(squareRect),
-                    Path()..addRRect(roundedRect)..close(),
-                  ),
-                  pixelPaint,
-                );
-              } else {
-                final roundedRect = RRect.fromRectAndCorners(
-                  squareRect,
-                  topLeft: isDarkTop || isDarkLeft
-                      ? Radius.zero
-                      : borderRadius,
-                  topRight: isDarkTop || isDarkRight
-                      ? Radius.zero
-                      : borderRadius,
-                  bottomLeft: isDarkBottom || isDarkLeft
-                      ? Radius.zero
-                      : borderRadius,
-                  bottomRight: isDarkBottom || isDarkRight
-                      ? Radius.zero
-                      : borderRadius,
-                );
-                canvas.drawRRect(roundedRect, paint);
-              }
+              final roundedRect = RRect.fromRectAndCorners(
+                squareRect,
+                topLeft: isDarkTop || isDarkLeft ? Radius.zero : borderRadius,
+                topRight: isDarkTop || isDarkRight ? Radius.zero : borderRadius,
+                bottomLeft:
+                    isDarkBottom || isDarkLeft ? Radius.zero : borderRadius,
+                bottomRight:
+                    isDarkBottom || isDarkRight ? Radius.zero : borderRadius,
+              );
+              canvas.drawRRect(roundedRect, pixelPaint);
             } else {
-              canvas.drawRect(squareRect, paint);
+              canvas.drawRect(squareRect, pixelPaint);
             }
             break;
           default:
-            final roundedRect = RRect.fromRectAndRadius(squareRect,
-                Radius.circular(squareRect.width / 2));
-            canvas.drawRRect(roundedRect, paint);
+            final roundedRect = RRect.fromRectAndRadius(
+              squareRect,
+              Radius.circular(squareRect.width / 2),
+            );
+            canvas.drawRRect(roundedRect, pixelPaint);
             break;
         }
       }
-    }
-
-    // set gradient for all
-    if(gradient != null) {
-      final paintGradient = Paint();
-      paintGradient.shader = gradient!
-          .createShader(Rect.fromLTWH(0, 0, size.width, size.height));
-      paintGradient.blendMode = BlendMode.values[12];
-      canvas.drawRect(
-        Rect.fromLTWH(
-          paintMetrics.inset,
-          paintMetrics.inset,
-          paintMetrics.innerContentSize,
-          paintMetrics.innerContentSize,
-        ),
-        paintGradient,
-      );
     }
 
     // draw the image overlay.
     if (embeddedImage != null) {
       _drawImageOverlay(
         canvas,
-        embeddedImagePosition!,
-        embeddedImageSize!,
+        overlayPosition!,
+        overlaySize!,
         embeddedImageStyle,
       );
     }
   }
 
-  bool _isDarkOnSide(int x, int y, Rect? safeAreaRect,
-      _PaintMetrics paintMetrics, num gap,) {
+  bool _isDarkOnSide(
+    int x,
+    int y,
+    Rect? safeAreaRect,
+    _PaintMetrics paintMetrics,
+    num gap,
+  ) {
     final maxIndexPixel = _qrImage.moduleCount - 1;
 
     final xIsContains = x >= 0 && x <= maxIndexPixel;
     final yIsContains = y >= 0 && y <= maxIndexPixel;
+    final circular = _useCircularSafeArea;
 
     return xIsContains && yIsContains
-        ? _qrImage.isDark(y, x)
-        && !(safeAreaRect?.overlaps(
-            _createDataModuleRect(paintMetrics, x, y, gap))
-            ?? false)
+        ? _qrImage.isDark(y, x) &&
+            !_isInSafeArea(
+              _createModuleCellRect(paintMetrics, x, y, gap),
+              safeAreaRect,
+              circular: circular,
+            )
         : false;
   }
 
-  Rect _createDataModuleRect(_PaintMetrics paintMetrics, int x, int y, num gap) {
+  bool get _useCircularSafeArea =>
+      embeddedImageStyle.embeddedImageShape == EmbeddedImageShape.circle ||
+      embeddedImageStyle.clipShape == EmbeddedImageShape.circle;
+
+  Rect _computeSafeAreaRect(
+    Size canvasSize,
+    Size overlaySize,
+    QrEmbeddedImageStyle style,
+  ) {
+    final scaledWidth = overlaySize.width * style.safeAreaMultiplier;
+    final scaledHeight = overlaySize.height * style.safeAreaMultiplier;
+    final left =
+        (canvasSize.width - scaledWidth) / 2.0 - style.safeAreaPadding.left;
+    final top =
+        (canvasSize.height - scaledHeight) / 2.0 - style.safeAreaPadding.top;
+    return Rect.fromLTWH(
+      left,
+      top,
+      scaledWidth + style.safeAreaPadding.horizontal,
+      scaledHeight + style.safeAreaPadding.vertical,
+    );
+  }
+
+  bool _isInSafeArea(
+    Rect cellRect,
+    Rect? safeAreaRect, {
+    bool circular = false,
+  }) {
+    if (safeAreaRect == null || safeAreaRect.isEmpty) {
+      return false;
+    }
+    if (!safeAreaRect.overlaps(cellRect)) {
+      return false;
+    }
+    if (!circular) {
+      return true;
+    }
+    final rx = safeAreaRect.width / 2.0;
+    final ry = safeAreaRect.height / 2.0;
+    if (rx <= 0 || ry <= 0) {
+      return false;
+    }
+    final center = safeAreaRect.center;
+    final closestX = center.dx.clamp(cellRect.left, cellRect.right);
+    final closestY = center.dy.clamp(cellRect.top, cellRect.bottom);
+    final dx = (closestX - center.dx) / rx;
+    final dy = (closestY - center.dy) / ry;
+    return (dx * dx + dy * dy) < 1.0;
+  }
+
+  Rect _createModuleCellRect(
+    _PaintMetrics paintMetrics,
+    int x,
+    int y,
+    num gap,
+  ) {
+    final left = paintMetrics.inset + (x * (paintMetrics.pixelSize + gap));
+    final top = paintMetrics.inset + (y * (paintMetrics.pixelSize + gap));
+    return Rect.fromLTWH(
+      left,
+      top,
+      paintMetrics.pixelSize,
+      paintMetrics.pixelSize,
+    );
+  }
+
+  Rect _createDataModuleRect(
+    _PaintMetrics paintMetrics,
+    int x,
+    int y,
+    num gap, {
+    Rect? safeAreaRect,
+    bool circularSafeArea = false,
+  }) {
     final left = paintMetrics.inset + (x * (paintMetrics.pixelSize + gap));
     final top = paintMetrics.inset + (y * (paintMetrics.pixelSize + gap));
     var pixelHTweak = 0.0;
     var pixelVTweak = 0.0;
-    if (gapless && _hasAdjacentHorizontalPixel(x, y, _qr.moduleCount)) {
+    if (gapless &&
+        _hasAdjacentHorizontalPixel(x, y, _qr.moduleCount) &&
+        !_isInSafeArea(
+          _createModuleCellRect(paintMetrics, x + 1, y, gap),
+          safeAreaRect,
+          circular: circularSafeArea,
+        )) {
       pixelHTweak = 0.5;
     }
-    if (gapless && _hasAdjacentVerticalPixel(x, y, _qr.moduleCount)) {
+    if (gapless &&
+        _hasAdjacentVerticalPixel(x, y, _qr.moduleCount) &&
+        !_isInSafeArea(
+          _createModuleCellRect(paintMetrics, x, y + 1, gap),
+          safeAreaRect,
+          circular: circularSafeArea,
+        )) {
+      pixelVTweak = 0.5;
+    }
+    return Rect.fromLTWH(
+      left,
+      top,
+      paintMetrics.pixelSize + pixelHTweak,
+      paintMetrics.pixelSize + pixelVTweak,
+    );
+  }
+
+  Rect _createEmptyModuleRect(
+    _PaintMetrics paintMetrics,
+    int x,
+    int y,
+    num gap, {
+    Rect? safeAreaRect,
+    bool circularSafeArea = false,
+  }) {
+    final left = paintMetrics.inset + (x * (paintMetrics.pixelSize + gap));
+    final top = paintMetrics.inset + (y * (paintMetrics.pixelSize + gap));
+    var pixelHTweak = 0.0;
+    var pixelVTweak = 0.0;
+    if (gapless &&
+        x + 1 < _qr.moduleCount &&
+        !_isFinderPatternPosition(x + 1, y) &&
+        !_qrImage.isDark(y, x + 1) &&
+        !_isInSafeArea(
+          _createModuleCellRect(paintMetrics, x + 1, y, gap),
+          safeAreaRect,
+          circular: circularSafeArea,
+        )) {
+      pixelHTweak = 0.5;
+    }
+    if (gapless &&
+        y + 1 < _qr.moduleCount &&
+        !_isFinderPatternPosition(x, y + 1) &&
+        !_qrImage.isDark(y + 1, x) &&
+        !_isInSafeArea(
+          _createModuleCellRect(paintMetrics, x, y + 1, gap),
+          safeAreaRect,
+          circular: circularSafeArea,
+        )) {
       pixelVTweak = 0.5;
     }
     return Rect.fromLTWH(
@@ -538,15 +818,56 @@ class QrPainter extends CustomPainter {
       offset = Offset(farEdge, metrics.inset);
     }
 
-    final color = _priorityColor(eyeStyle.color);
-    final eye = QrEyeGeometry(
-      position: position,
-      bounds: Rect.fromLTWH(offset.dx, offset.dy, eyeSize, eyeSize),
-      moduleSize: metrics.pixelSize,
-      color: color,
-      gapColor: emptyColor,
+    final bounds = Rect.fromLTWH(offset.dx, offset.dy, eyeSize, eyeSize);
+    final qrBounds = Rect.fromLTWH(
+      metrics.inset,
+      metrics.inset,
+      metrics.innerContentSize,
+      metrics.innerContentSize,
     );
-    _eyePainter.paint(canvas, eye);
+    final dotBounds = bounds.deflate(2 * metrics.pixelSize);
+    // Colors and gradients, from the most to the least specific: the
+    // eyeball's own, the eye's own, the one of the whole code.
+    final ui.Shader? frameShader;
+    final Color frameColor;
+    if (eyeStyle.gradient != null) {
+      frameShader = eyeStyle.gradient!.createShader(bounds);
+      frameColor = _qrDefaultColor;
+    } else if (gradient != null) {
+      frameShader = gradient!.createShader(qrBounds);
+      frameColor = _qrDefaultColor;
+    } else {
+      frameShader = null;
+      frameColor = eyeStyle.color ?? color;
+    }
+    final eyeballStyle = eyeStyle.eyeballStyle;
+    final ui.Shader? dotShader;
+    final Color dotColor;
+    if (eyeballStyle?.gradient != null) {
+      dotShader = eyeballStyle!.gradient!.createShader(dotBounds);
+      dotColor = _qrDefaultColor;
+    } else if (eyeballStyle?.color != null) {
+      dotShader = null;
+      dotColor = eyeballStyle!.color!;
+    } else {
+      dotShader = frameShader;
+      dotColor = frameColor;
+    }
+    _eyePainter.paint(
+      canvas,
+      QrEyeGeometry(
+        position: position,
+        bounds: bounds,
+        moduleSize: metrics.pixelSize,
+        color: frameColor,
+        shader: frameShader,
+        dotColor: dotColor,
+        dotShader: dotShader,
+        gapColor: emptyColor,
+        dotShape: eyeballStyle?.shape,
+        dotBorderRadius: eyeballStyle?.borderRadius,
+      ),
+    );
   }
 
   QrEyePainter get _eyePainter =>
@@ -597,14 +918,32 @@ class QrPainter extends CustomPainter {
     );
     final src = Alignment.center.inscribe(srcSize, Offset.zero & srcSize);
     final dst = Alignment.center.inscribe(size, position & size);
-    canvas.drawImageRect(embeddedImage!, src, dst, paint);
+    final clipShape = style?.clipShape ?? EmbeddedImageShape.none;
+    if (clipShape != EmbeddedImageShape.none) {
+      canvas.save();
+      switch (clipShape) {
+        case EmbeddedImageShape.circle:
+          canvas.clipPath(Path()..addOval(dst));
+          break;
+        case EmbeddedImageShape.square:
+          final radius = style?.borderRadius ?? 0;
+          if (radius > 0) {
+            canvas.clipRRect(
+              RRect.fromRectAndRadius(dst, Radius.circular(radius)),
+            );
+          } else {
+            canvas.clipRect(dst);
+          }
+          break;
+        case EmbeddedImageShape.none:
+          break;
+      }
+      canvas.drawImageRect(embeddedImage!, src, dst, paint);
+      canvas.restore();
+    } else {
+      canvas.drawImageRect(embeddedImage!, src, dst, paint);
+    }
   }
-
-  /// if [gradient] != null, then only black [_qrDefaultColor],
-  /// needed for gradient
-  /// else [color] or [QrPainter.color]
-  Color _priorityColor(Color? color) =>
-      gradient != null ? _qrDefaultColor : color ?? this.color;
 
   @override
   bool shouldRepaint(CustomPainter oldPainter) {
@@ -620,32 +959,136 @@ class QrPainter extends CustomPainter {
           gapless != oldPainter.gapless ||
           embeddedImage != oldPainter.embeddedImage ||
           embeddedImageStyle != oldPainter.embeddedImageStyle ||
+          embeddedExclusionSize != oldPainter.embeddedExclusionSize ||
           eyeStyle != oldPainter.eyeStyle ||
           dataModuleStyle != oldPainter.dataModuleStyle;
     }
     return true;
   }
 
-  /// Returns a [ui.Picture] object containing the QR code data.
-  ui.Picture toPicture(double size) {
+  /// Returns a [ui.Picture] object containing the rendered QR code.
+  ///
+  /// Optionally fills [backgroundColor], applies [padding] (resolved using
+  /// [textDirection]), and scales the drawing by [pixelRatio].
+  ui.Picture toPicture(
+    double size, {
+    Color? backgroundColor,
+    EdgeInsetsGeometry padding = EdgeInsets.zero,
+    TextDirection textDirection = TextDirection.ltr,
+    double pixelRatio = 1.0,
+  }) {
+    assert(size > 0, 'size must be greater than 0');
+    assert(pixelRatio > 0, 'pixelRatio must be greater than 0');
+    final resolvedPadding = padding.resolve(textDirection);
+    final paintWidth = size - resolvedPadding.horizontal;
+    final paintHeight = size - resolvedPadding.vertical;
+    assert(
+      paintWidth > 0 && paintHeight > 0,
+      'size must be larger than the horizontal and vertical padding',
+    );
+
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
-    paint(canvas, Size(size, size));
+    if (pixelRatio != 1.0) {
+      canvas.scale(pixelRatio, pixelRatio);
+    }
+    if (backgroundColor != null && backgroundColor.a > 0) {
+      canvas.drawRect(
+        Rect.fromLTWH(0, 0, size, size),
+        Paint()..color = backgroundColor,
+      );
+    }
+    if (resolvedPadding != EdgeInsets.zero) {
+      canvas.save();
+      canvas.translate(resolvedPadding.left, resolvedPadding.top);
+      paint(canvas, Size(paintWidth, paintHeight));
+      canvas.restore();
+    } else {
+      paint(canvas, Size(size, size));
+    }
     return recorder.endRecording();
   }
 
-  /// Returns the raw QR code [ui.Image] object.
-  Future<ui.Image> toImage(double size) {
-    return toPicture(size).toImage(size.toInt(), size.toInt());
+  /// Returns the rendered QR code as a [ui.Image].
+  ///
+  /// The resulting image dimensions are `size * pixelRatio` (rounded to the
+  /// nearest integer when [pixelRatio] is not `1.0`). Respects all configured
+  /// styles including gradients, [emptyColor], embedded logo,
+  /// [backgroundColor], and [padding]. The caller is responsible for calling
+  /// [ui.Image.dispose] on the returned image when done.
+  Future<ui.Image> toImage(
+    double size, {
+    Color? backgroundColor,
+    EdgeInsetsGeometry padding = EdgeInsets.zero,
+    TextDirection textDirection = TextDirection.ltr,
+    double pixelRatio = 1.0,
+  }) async {
+    final picture = toPicture(
+      size,
+      backgroundColor: backgroundColor,
+      padding: padding,
+      textDirection: textDirection,
+      pixelRatio: pixelRatio,
+    );
+    final pixelDimension =
+        pixelRatio == 1.0 ? size.toInt() : (size * pixelRatio).round();
+    try {
+      return await picture.toImage(pixelDimension, pixelDimension);
+    } finally {
+      picture.dispose();
+    }
   }
 
-  /// Returns the raw QR code image byte data.
+  /// Returns the rendered QR code encoded as [ByteData] in the requested
+  /// [format] (defaults to [ui.ImageByteFormat.png]).
+  ///
+  /// Respects all configured styles including gradients, [emptyColor], embedded
+  /// logo, [backgroundColor], [padding], and [pixelRatio].
   Future<ByteData?> toImageData(
     double size, {
     ui.ImageByteFormat format = ui.ImageByteFormat.png,
+    Color? backgroundColor,
+    EdgeInsetsGeometry padding = EdgeInsets.zero,
+    TextDirection textDirection = TextDirection.ltr,
+    double pixelRatio = 1.0,
   }) async {
-    final image = await toImage(size);
-    return image.toByteData(format: format);
+    final image = await toImage(
+      size,
+      backgroundColor: backgroundColor,
+      padding: padding,
+      textDirection: textDirection,
+      pixelRatio: pixelRatio,
+    );
+    try {
+      return await image.toByteData(format: format);
+    } finally {
+      image.dispose();
+    }
+  }
+
+  /// Returns the rendered QR code encoded as PNG bytes ([Uint8List]).
+  ///
+  /// Respects all configured styles including gradients, [emptyColor], embedded
+  /// logo, [backgroundColor], [padding], and [pixelRatio].
+  Future<Uint8List?> toPngBytes(
+    double size, {
+    Color? backgroundColor,
+    EdgeInsetsGeometry padding = EdgeInsets.zero,
+    TextDirection textDirection = TextDirection.ltr,
+    double pixelRatio = 1.0,
+  }) async {
+    final data = await toImageData(
+      size,
+      format: ui.ImageByteFormat.png,
+      backgroundColor: backgroundColor,
+      padding: padding,
+      textDirection: textDirection,
+      pixelRatio: pixelRatio,
+    );
+    if (data == null) {
+      return null;
+    }
+    return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
   }
 }
 

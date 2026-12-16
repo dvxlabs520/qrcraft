@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
@@ -17,9 +18,16 @@ class QrEyeGeometry {
     required this.bounds,
     required this.moduleSize,
     required this.color,
+    this.shader,
     Color? dotColor,
+    ui.Shader? dotShader,
     this.gapColor = const Color(0x00000000),
-  }) : dotColor = dotColor ?? color;
+    this.dotShape,
+    this.dotBorderRadius,
+  })  : dotColor = dotColor ?? color,
+        dotShader = dotColor == null && dotShader == null
+            ? shader
+            : dotShader;
 
   /// The corner of the code this eye is in.
   final FinderPatternPosition position;
@@ -31,19 +39,53 @@ class QrEyeGeometry {
   /// module wide, and the dot starts two modules inside [bounds].
   final double moduleSize;
 
-  /// The color of the frame.
+  /// The color of the frame. When there is a [shader] the color is only the
+  /// fallback, so paint with [framePaint] and not with the color alone.
   final Color color;
+
+  /// The gradient of the frame, already sized for this eye (or for the whole
+  /// code, when the gradient is the one of the whole code). `null` for a plain
+  /// [color].
+  final ui.Shader? shader;
 
   /// The color of the dot in the middle. It is the same as [color] unless it
   /// is set.
   final Color dotColor;
 
+  /// The gradient of the dot in the middle. It is the one of the frame unless
+  /// the eyeball has its own color or gradient ([QrEyeballStyle]).
+  final ui.Shader? dotShader;
+
   /// The color of the ring between the frame and the dot. It is transparent
   /// unless the code is painted with an `emptyColor`.
   final Color gapColor;
 
+  /// The shape that the eyeball (see [QrEyeballStyle.shape]) asks for, or
+  /// `null` to keep the shape that goes with the eye. The ready to use
+  /// painters follow it; a custom painter may ignore it.
+  final QrEyeShape? dotShape;
+
+  /// The corner radius that the eyeball (see [QrEyeballStyle.borderRadius])
+  /// asks for, or `null` for the one that goes with the eye. The ready to use
+  /// painters follow it; a custom painter may ignore it.
+  final double? dotBorderRadius;
+
   /// The square of the dot in the middle of the eye.
   Rect get dotBounds => bounds.deflate(2 * moduleSize);
+
+  /// A paint for the frame, with its color or gradient.
+  Paint get framePaint => Paint()
+    ..color = color
+    ..shader = shader;
+
+  /// A paint for the dot in the middle, with its color or gradient.
+  Paint get dotPaint => Paint()
+    ..color = dotColor
+    ..shader = dotShader;
+
+  /// A paint for the ring between the frame and the dot. It is the
+  /// `emptyColor` of the code.
+  Paint get gapPaint => Paint()..color = gapColor;
 }
 
 /// Draws the finder patterns (the three big "eyes") of a QR code.
@@ -94,17 +136,25 @@ class QrSquareEyePainter extends QrEyePainter {
               : Radius.zero,
         );
 
-    canvas.drawDRRect(ring(0), ring(m), Paint()..color = eye.color);
+    canvas.drawDRRect(ring(0), ring(m), eye.framePaint);
     if (eye.gapColor.a > 0) {
-      canvas.drawDRRect(ring(m), ring(2 * m), Paint()..color = eye.gapColor);
+      canvas.drawDRRect(ring(m), ring(2 * m), eye.gapPaint);
     }
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        eye.dotBounds,
-        Radius.circular(borderRadius / 2),
-      ),
-      Paint()..color = eye.dotColor,
-    );
+    final dot = eye.dotBounds;
+    if ((eye.dotShape ?? QrEyeShape.square) == QrEyeShape.circle) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(dot, Radius.circular(dot.width)),
+        eye.dotPaint,
+      );
+    } else {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          dot,
+          Radius.circular(eye.dotBorderRadius ?? borderRadius / 2),
+        ),
+        eye.dotPaint,
+      );
+    }
   }
 
   @override
@@ -128,11 +178,21 @@ class QrCircleEyePainter extends QrEyePainter {
       return RRect.fromRectAndRadius(rect, Radius.circular(rect.width / 2));
     }
 
-    canvas.drawDRRect(ring(0), ring(m), Paint()..color = eye.color);
+    canvas.drawDRRect(ring(0), ring(m), eye.framePaint);
     if (eye.gapColor.a > 0) {
-      canvas.drawDRRect(ring(m), ring(2 * m), Paint()..color = eye.gapColor);
+      canvas.drawDRRect(ring(m), ring(2 * m), eye.gapPaint);
     }
-    canvas.drawRRect(ring(2 * m), Paint()..color = eye.dotColor);
+    if (eye.dotShape == QrEyeShape.square) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          eye.dotBounds,
+          Radius.circular(eye.dotBorderRadius ?? 0),
+        ),
+        eye.dotPaint,
+      );
+    } else {
+      canvas.drawRRect(ring(2 * m), eye.dotPaint);
+    }
   }
 
   @override
@@ -154,6 +214,7 @@ class QrDataModuleGeometry {
     required this.moduleCount,
     required this.isDark,
     required this.color,
+    this.shader,
     required bool Function(int row, int column) isDarkAt,
   }) : _isDarkAt = isDarkAt;
 
@@ -172,11 +233,24 @@ class QrDataModuleGeometry {
   final int moduleCount;
 
   /// Whether this module is dark. It is always `true` unless the painter asks
-  /// for the light ones with [QrDataModulePainter.paintsLightModules].
+  /// for the light ones with [QrDataModulePainter.paintsLightModules], or the
+  /// code has a visible `emptyColor`: then the light modules are painted too,
+  /// with [color] set to that `emptyColor`.
   final bool isDark;
 
-  /// The color to paint with.
+  /// The color to paint with: the color of the dark modules, or the
+  /// `emptyColor` of the code for a light one. When there is a [shader] the
+  /// color is only the fallback, so paint with [paint].
   final Color color;
+
+  /// The gradient of the dark modules (the one of the whole code), or `null`
+  /// for a plain [color].
+  final ui.Shader? shader;
+
+  /// A paint with the color or gradient to fill this module with.
+  Paint get paint => Paint()
+    ..color = color
+    ..shader = shader;
 
   final bool Function(int row, int column) _isDarkAt;
 
@@ -230,9 +304,11 @@ abstract class QrDataModulePainter {
     bool joined,
   }) = QrRoundedDataModulePainter;
 
-  /// Whether [paint] is also called for the light modules (with
+  /// Whether [paint] is always called for the light modules too (with
   /// [QrDataModuleGeometry.isDark] set to `false`). It is `false` unless
-  /// overridden, as most shapes only paint the dark modules.
+  /// overridden, as most shapes only paint the dark modules. Whatever this
+  /// says, when the code has a visible `emptyColor` the light modules are
+  /// painted with the same shape, in that color.
   bool get paintsLightModules => false;
 
   /// Draws one module on the [canvas].
@@ -246,7 +322,7 @@ class QrSquareDataModulePainter extends QrDataModulePainter {
 
   @override
   void paint(Canvas canvas, QrDataModuleGeometry module) {
-    canvas.drawRect(module.bounds, Paint()..color = module.color);
+    canvas.drawRect(module.bounds, module.paint);
   }
 
   @override
@@ -266,7 +342,7 @@ class QrCircleDataModulePainter extends QrDataModulePainter {
     final rect = module.bounds;
     canvas.drawRRect(
       RRect.fromRectAndRadius(rect, Radius.circular(rect.width / 2)),
-      Paint()..color = module.color,
+      module.paint,
     );
   }
 
@@ -295,10 +371,12 @@ class QrRoundedDataModulePainter extends QrDataModulePainter {
   @override
   void paint(Canvas canvas, QrDataModuleGeometry module) {
     final radius = Radius.circular(borderRadius);
-    final top = joined && module.isDarkTop;
-    final bottom = joined && module.isDarkBottom;
-    final left = joined && module.isDarkLeft;
-    final right = joined && module.isDarkRight;
+    // A light module (painted for the emptyColor) joins the light ones.
+    final dark = module.isDark;
+    final top = joined && module.isDarkTop == dark;
+    final bottom = joined && module.isDarkBottom == dark;
+    final left = joined && module.isDarkLeft == dark;
+    final right = joined && module.isDarkRight == dark;
     canvas.drawRRect(
       RRect.fromRectAndCorners(
         module.bounds,
@@ -307,7 +385,7 @@ class QrRoundedDataModulePainter extends QrDataModulePainter {
         bottomLeft: bottom || left ? Radius.zero : radius,
         bottomRight: bottom || right ? Radius.zero : radius,
       ),
-      Paint()..color = module.color,
+      module.paint,
     );
   }
 

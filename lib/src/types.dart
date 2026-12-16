@@ -5,7 +5,6 @@
  */
 
 import 'package:flutter/widgets.dart';
-import 'dart:ui';
 
 import 'shapes.dart';
 
@@ -71,6 +70,56 @@ enum EmbeddedImageShape {
   circle,
 }
 
+/// Styling options for the inner dot ("eyeball") of a finder pattern eye,
+/// independent of the outer eye frame.
+@immutable
+class QrEyeballStyle {
+  /// Create a new set of styling options for finder pattern eyeballs.
+  const QrEyeballStyle({
+    this.shape,
+    this.color,
+    this.gradient,
+    this.borderRadius,
+  });
+
+  /// Shape of the eyeball. When `null`, inherits [QrEyeStyle.eyeShape].
+  final QrEyeShape? shape;
+
+  /// Color of the eyeball.
+  ///
+  /// When provided without [gradient], overrides [QrEyeStyle.color],
+  /// [QrEyeStyle.gradient], and any global QR gradient for the eyeball.
+  final Color? color;
+
+  /// Optional gradient applied to the eyeball, mapped to each eyeball's bounds.
+  ///
+  /// When `null` and [color] is also `null`, inherits [QrEyeStyle.gradient] or
+  /// the global QR gradient.
+  final Gradient? gradient;
+
+  /// Corner radius used when [shape] resolves to [QrEyeShape.square].
+  ///
+  /// When `null`, inherits half of [QrEyeStyle.borderRadius].
+  final double? borderRadius;
+
+  @override
+  int get hashCode => Object.hash(shape, color, gradient, borderRadius);
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) {
+      return true;
+    }
+    if (other is QrEyeballStyle) {
+      return shape == other.shape &&
+          color == other.color &&
+          gradient == other.gradient &&
+          borderRadius == other.borderRadius;
+    }
+    return false;
+  }
+}
+
 /// Styling options for finder pattern eye.
 @immutable
 class QrEyeStyle {
@@ -80,6 +129,8 @@ class QrEyeStyle {
     this.color,
     this.borderRadius = 0,
     this.painter,
+    this.gradient,
+    this.eyeballStyle,
   });
 
   /// Eye shape.
@@ -88,24 +139,45 @@ class QrEyeStyle {
   /// Color to tint the eye.
   final Color? color;
 
-  /// Border radius
+  /// Border radius.
   final double borderRadius;
 
   /// Draws the eyes with this painter. When it is set it replaces [eyeShape]
   /// and [borderRadius], so use it to get any other shape.
   final QrEyePainter? painter;
 
+  /// Optional gradient applied to the finder pattern eyes.
+  ///
+  /// When provided, takes precedence over [color] and any global QR gradient,
+  /// and is mapped to each eye's bounding box.
+  final Gradient? gradient;
+
+  /// Optional styling overrides for the inner eyeball dot of each finder
+  /// pattern eye, independent of the outer frame.
+  final QrEyeballStyle? eyeballStyle;
+
   @override
-  int get hashCode =>
-      Object.hash(eyeShape, color, borderRadius, painter);
+  int get hashCode => Object.hash(
+        eyeShape,
+        color,
+        borderRadius,
+        painter,
+        gradient,
+        eyeballStyle,
+      );
 
   @override
   bool operator ==(Object other) {
+    if (identical(this, other)) {
+      return true;
+    }
     if (other is QrEyeStyle) {
       return eyeShape == other.eyeShape &&
           color == other.color &&
           borderRadius == other.borderRadius &&
-          painter == other.painter;
+          painter == other.painter &&
+          gradient == other.gradient &&
+          eyeballStyle == other.eyeballStyle;
     }
     return false;
   }
@@ -122,6 +194,7 @@ class QrDataModuleStyle {
     this.roundedOutsideCorners = false,
     double? outsideBorderRadius,
     this.painter,
+    this.gradient,
   }) : _outsideBorderRadius = outsideBorderRadius;
 
   /// Data module shape.
@@ -130,13 +203,18 @@ class QrDataModuleStyle {
   /// Color to tint the data modules.
   final Color? color;
 
-  /// Border radius
+  /// Border radius.
   final double borderRadius;
 
   /// Draws every data module with this painter. When it is set it replaces
   /// [dataModuleShape], [borderRadius] and the rounded outside corners, so use
   /// it to get any other shape.
   final QrDataModulePainter? painter;
+  /// Optional gradient applied to the QR data modules.
+  ///
+  /// When provided, takes precedence over [color] and any global QR gradient,
+  /// and is mapped across the QR matrix bounds.
+  final Gradient? gradient;
 
   /// Only [QrDataModuleShape.square]
   /// true for rounded outside corners
@@ -150,10 +228,9 @@ class QrDataModuleStyle {
   /// [_outsideBorderRadius] <= [borderRadius]
   /// Get border radius for outside corners
   double get outsideBorderRadius {
-    if(roundedOutsideCorners) {
+    if (roundedOutsideCorners) {
       final outside = _outsideBorderRadius;
-      return outside != null && outside < borderRadius
-          ? outside : borderRadius;
+      return outside != null && outside < borderRadius ? outside : borderRadius;
     }
     return 0;
   }
@@ -166,35 +243,45 @@ class QrDataModuleStyle {
         roundedOutsideCorners,
         _outsideBorderRadius,
         painter,
+        gradient,
       );
 
   @override
   bool operator ==(Object other) {
+    if (identical(this, other)) {
+      return true;
+    }
     if (other is QrDataModuleStyle) {
       return dataModuleShape == other.dataModuleShape &&
           color == other.color &&
           borderRadius == other.borderRadius &&
           roundedOutsideCorners == other.roundedOutsideCorners &&
           _outsideBorderRadius == other._outsideBorderRadius &&
-          painter == other.painter;
+          painter == other.painter &&
+          gradient == other.gradient;
     }
     return false;
   }
 }
 
-/// Styling options for any embedded image overlay
+/// Styling options for any embedded image or widget overlay.
 @immutable
 class QrEmbeddedImageStyle {
-  /// Create a new set of styling options.
+  /// Create a new set of styling options for an embedded overlay.
   const QrEmbeddedImageStyle({
     this.size,
     this.color,
     this.safeArea = false,
     this.safeAreaMultiplier = 1,
+    this.safeAreaPadding = EdgeInsets.zero,
     this.embeddedImageShape = EmbeddedImageShape.none,
+    this.clipShape = EmbeddedImageShape.none,
     this.shapeColor,
     this.borderRadius = 0,
-  });
+  }) : assert(
+          safeAreaMultiplier >= 0,
+          'safeAreaMultiplier must be non-negative',
+        );
 
   /// The size of the image. If one dimension is zero then the other dimension
   /// will be used to scale the zero dimension based on the original image
@@ -204,20 +291,39 @@ class QrEmbeddedImageStyle {
   /// Color to tint the image.
   final Color? color;
 
-  /// Hide data modules behind embedded image.
-  /// Data modules are not displayed inside area
+  /// When `true`, data modules overlapping the embedded overlay's safe area
+  /// are not painted, creating a clean cutout behind the logo.
+  ///
+  /// When enabling this option, consider using error correction level `M`,
+  /// `Q`, or `H` so the QR code remains reliably scannable.
   final bool safeArea;
 
-  /// Safe area size multiplier.
+  /// Multiplier applied to the overlay dimensions to size the [safeArea]
+  /// cutout. Defaults to `1`.
   final double safeAreaMultiplier;
 
-  /// Shape background embedded image
+  /// Extra margin in logical pixels added around the scaled [safeArea] cutout.
+  ///
+  /// Defaults to [EdgeInsets.zero]. Only takes effect when [safeArea] is
+  /// `true`.
+  final EdgeInsets safeAreaPadding;
+
+  /// Optional background shape drawn behind the embedded image.
   final EmbeddedImageShape embeddedImageShape;
 
-  /// Border radius shape
+  /// Optional clip shape applied to the embedded image or widget itself.
+  ///
+  /// Defaults to [EmbeddedImageShape.none] (unclipped). Use
+  /// [EmbeddedImageShape.circle] for a circular avatar-style logo, or
+  /// [EmbeddedImageShape.square] together with [borderRadius] for rounded
+  /// corners. When combined with [safeArea], [EmbeddedImageShape.circle] also
+  /// shapes the cutout as a circle.
+  final EmbeddedImageShape clipShape;
+
+  /// Corner radius for [EmbeddedImageShape.square] backgrounds and clips.
   final double borderRadius;
 
-  /// Color background
+  /// Fill color for [embeddedImageShape].
   final Color? shapeColor;
 
   /// Check to see if the style object has a non-null, non-zero size.
@@ -229,19 +335,26 @@ class QrEmbeddedImageStyle {
         color,
         safeArea,
         safeAreaMultiplier,
+        safeAreaPadding,
         embeddedImageShape,
+        clipShape,
         shapeColor,
         borderRadius,
       );
 
   @override
   bool operator ==(Object other) {
+    if (identical(this, other)) {
+      return true;
+    }
     if (other is QrEmbeddedImageStyle) {
       return size == other.size &&
           color == other.color &&
           safeArea == other.safeArea &&
           safeAreaMultiplier == other.safeAreaMultiplier &&
+          safeAreaPadding == other.safeAreaPadding &&
           embeddedImageShape == other.embeddedImageShape &&
+          clipShape == other.clipShape &&
           shapeColor == other.shapeColor &&
           borderRadius == other.borderRadius;
     }
