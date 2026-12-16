@@ -21,10 +21,10 @@ export 'package:qr/qr.dart'
 
 export 'src/errors.dart';
 export 'src/input_too_long_exception.dart';
-export 'src/qr_exporter.dart';
-export 'src/qr_image_view.dart';
 export 'src/qr_code.dart' show QrCode, QrImage;
 export 'src/qr_error_correct_level.dart' show QrErrorCorrectLevel;
+export 'src/qr_exporter.dart';
+export 'src/qr_image_view.dart';
 export 'src/qr_painter.dart';
 export 'src/qr_versions.dart';
 export 'src/shapes.dart';

@@ -138,7 +138,7 @@ void main() {
       final first = QrImage(qr);
       qr.addData(' and a lot more data than before');
       final second = QrImage(qr);
-      final modules = (QrImage image) => [
+      List<bool> modules(QrImage image) => [
         for (var r = 0; r < image.moduleCount; r++)
           for (var c = 0; c < image.moduleCount; c++) image.isDark(r, c),
       ];
