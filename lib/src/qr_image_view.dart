@@ -106,7 +106,8 @@ class QrImageView extends StatefulWidget {
   @Deprecated('use colors in eyeStyle and dataModuleStyle instead')
   final Color foregroundColor;
 
-  /// The gradient for all (dataModule and eye)
+  /// Optional global gradient applied to both data modules and finder pattern
+  /// eyes unless overridden by [dataModuleStyle] or [eyeStyle].
   final Gradient? gradient;
 
   /// The QR code version to use.

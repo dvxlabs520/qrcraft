@@ -79,7 +79,8 @@ class QrPainter extends CustomPainter {
   @Deprecated('use colors in eyeStyle and dataModuleStyle instead')
   final Color color;
 
-  /// The gradient for all (dataModuleShape, eyeShape, embeddedImageShape)
+  /// Optional global gradient applied to both data modules and finder pattern
+  /// eyes unless overridden by [dataModuleStyle] or [eyeStyle].
   final Gradient? gradient;
 
   /// The color used to paint empty (light) modules and the inner ring of
@@ -240,8 +241,8 @@ class QrPainter extends CustomPainter {
         );
       }
 
-      if(embeddedImageStyle.embeddedImageShape != EmbeddedImageShape.none) {
-        final color = _priorityColor(embeddedImageStyle.shapeColor);
+      if (embeddedImageStyle.embeddedImageShape != EmbeddedImageShape.none) {
+        final shapeColor = embeddedImageStyle.shapeColor ?? color;
 
         final squareRect = Rect.fromLTWH(
           embeddedImagePosition.dx,
@@ -250,7 +251,7 @@ class QrPainter extends CustomPainter {
           embeddedImageSize.height,
         );
 
-        final paint = Paint()..color = color;
+        final paint = Paint()..color = shapeColor;
 
         switch(embeddedImageStyle.embeddedImageShape) {
           case EmbeddedImageShape.square:
@@ -277,8 +278,23 @@ class QrPainter extends CustomPainter {
 
     final gap = !gapless ? _gapSize : 0;
     // get the painters for the pixel information
-    final pixelPaint = _paintCache.firstPaint(QrCodeElement.codePixel);
-    pixelPaint!.color = _priorityColor(dataModuleStyle.color);
+    final pixelPaint = _paintCache.firstPaint(QrCodeElement.codePixel)!;
+    final moduleGradient = dataModuleStyle.gradient ?? gradient;
+    if (moduleGradient != null) {
+      final qrBounds = Rect.fromLTWH(
+        paintMetrics.inset,
+        paintMetrics.inset,
+        paintMetrics.innerContentSize,
+        paintMetrics.innerContentSize,
+      );
+      pixelPaint
+        ..shader = moduleGradient.createShader(qrBounds)
+        ..color = _qrDefaultColor;
+    } else {
+      pixelPaint
+        ..shader = null
+        ..color = dataModuleStyle.color ?? color;
+    }
 
     final emptyPixelPaint = _paintCache
         .firstPaint(QrCodeElement.codePixelEmpty);
@@ -489,23 +505,6 @@ class QrPainter extends CustomPainter {
             break;
         }
       }
-    }
-
-    // set gradient for all
-    if(gradient != null) {
-      final paintGradient = Paint();
-      paintGradient.shader = gradient!
-          .createShader(Rect.fromLTWH(0, 0, size.width, size.height));
-      paintGradient.blendMode = BlendMode.values[12];
-      canvas.drawRect(
-        Rect.fromLTWH(
-          paintMetrics.inset,
-          paintMetrics.inset,
-          paintMetrics.innerContentSize,
-          paintMetrics.innerContentSize,
-        ),
-        paintGradient,
-      );
     }
 
     // draw the image overlay.
@@ -735,13 +734,39 @@ class QrPainter extends CustomPainter {
     }
 
     // configure the paints
+    final eyeBounds = Rect.fromLTWH(
+      offset.dx - strokeAdjust,
+      offset.dy - strokeAdjust,
+      radius + metrics.pixelSize,
+      radius + metrics.pixelSize,
+    );
+    final qrBounds = Rect.fromLTWH(
+      metrics.inset,
+      metrics.inset,
+      metrics.innerContentSize,
+      metrics.innerContentSize,
+    );
+    final ui.Shader? eyeShader;
+    final Color eyeColor;
+    if (eyeStyle.gradient != null) {
+      eyeShader = eyeStyle.gradient!.createShader(eyeBounds);
+      eyeColor = _qrDefaultColor;
+    } else if (gradient != null) {
+      eyeShader = gradient!.createShader(qrBounds);
+      eyeColor = _qrDefaultColor;
+    } else {
+      eyeShader = null;
+      eyeColor = eyeStyle.color ?? color;
+    }
+
     final outerPaint = _paintCache.firstPaint(
       QrCodeElement.finderPatternOuter,
       position: position,
     )!;
-    final color = _priorityColor(eyeStyle.color);
-    outerPaint.strokeWidth = metrics.pixelSize;
-    outerPaint.color = color;
+    outerPaint
+      ..strokeWidth = metrics.pixelSize
+      ..shader = eyeShader
+      ..color = eyeColor;
 
     final innerPaint = _paintCache
         .firstPaint(QrCodeElement.finderPatternInner, position: position)!;
@@ -751,8 +776,10 @@ class QrPainter extends CustomPainter {
     final dotPaint = _paintCache.firstPaint(
       QrCodeElement.finderPatternDot,
       position: position,
-    );
-    dotPaint!.color = color;
+    )!;
+    dotPaint
+      ..shader = eyeShader
+      ..color = eyeColor;
 
     final outerRect =
         Rect.fromLTWH(offset.dx, offset.dy, radius, radius);
@@ -872,12 +899,6 @@ class QrPainter extends CustomPainter {
       canvas.drawImageRect(embeddedImage!, src, dst, paint);
     }
   }
-
-  /// if [gradient] != null, then only black [_qrDefaultColor],
-  /// needed for gradient
-  /// else [color] or [QrPainter.color]
-  Color _priorityColor(Color? color) =>
-      gradient != null ? _qrDefaultColor : color ?? this.color;
 
   @override
   bool shouldRepaint(CustomPainter oldPainter) {

@@ -77,6 +77,7 @@ class QrEyeStyle {
     this.eyeShape = QrEyeShape.square,
     this.color,
     this.borderRadius = 0,
+    this.gradient,
   });
 
   /// Eye shape.
@@ -85,16 +86,28 @@ class QrEyeStyle {
   /// Color to tint the eye.
   final Color? color;
 
-  /// Border radius
+  /// Border radius.
   final double borderRadius;
 
+  /// Optional gradient applied to the finder pattern eyes.
+  ///
+  /// When provided, takes precedence over [color] and any global QR gradient,
+  /// and is mapped to each eye's bounding box.
+  final Gradient? gradient;
+
   @override
-  int get hashCode => eyeShape.hashCode ^ color.hashCode;
+  int get hashCode => Object.hash(eyeShape, color, borderRadius, gradient);
 
   @override
   bool operator ==(Object other) {
+    if (identical(this, other)) {
+      return true;
+    }
     if (other is QrEyeStyle) {
-      return eyeShape == other.eyeShape && color == other.color;
+      return eyeShape == other.eyeShape &&
+          color == other.color &&
+          borderRadius == other.borderRadius &&
+          gradient == other.gradient;
     }
     return false;
   }
@@ -110,6 +123,7 @@ class QrDataModuleStyle {
     this.borderRadius = 0,
     this.roundedOutsideCorners = false,
     double? outsideBorderRadius,
+    this.gradient,
   }) : _outsideBorderRadius = outsideBorderRadius;
 
   /// Data module shape.
@@ -118,8 +132,14 @@ class QrDataModuleStyle {
   /// Color to tint the data modules.
   final Color? color;
 
-  /// Border radius
+  /// Border radius.
   final double borderRadius;
+
+  /// Optional gradient applied to the QR data modules.
+  ///
+  /// When provided, takes precedence over [color] and any global QR gradient,
+  /// and is mapped across the QR matrix bounds.
+  final Gradient? gradient;
 
   /// Only [QrDataModuleShape.square]
   /// true for rounded outside corners
@@ -133,21 +153,37 @@ class QrDataModuleStyle {
   /// [_outsideBorderRadius] <= [borderRadius]
   /// Get border radius for outside corners
   double get outsideBorderRadius {
-    if(roundedOutsideCorners) {
-      return _outsideBorderRadius != null
-          && _outsideBorderRadius! < borderRadius
-          ? _outsideBorderRadius! : borderRadius;
+    if (roundedOutsideCorners) {
+      return _outsideBorderRadius != null &&
+              _outsideBorderRadius! < borderRadius
+          ? _outsideBorderRadius!
+          : borderRadius;
     }
     return 0;
   }
 
   @override
-  int get hashCode => dataModuleShape.hashCode ^ color.hashCode;
+  int get hashCode => Object.hash(
+        dataModuleShape,
+        color,
+        borderRadius,
+        roundedOutsideCorners,
+        _outsideBorderRadius,
+        gradient,
+      );
 
   @override
   bool operator ==(Object other) {
+    if (identical(this, other)) {
+      return true;
+    }
     if (other is QrDataModuleStyle) {
-      return dataModuleShape == other.dataModuleShape && color == other.color;
+      return dataModuleShape == other.dataModuleShape &&
+          color == other.color &&
+          borderRadius == other.borderRadius &&
+          roundedOutsideCorners == other.roundedOutsideCorners &&
+          _outsideBorderRadius == other._outsideBorderRadius &&
+          gradient == other.gradient;
     }
     return false;
   }
