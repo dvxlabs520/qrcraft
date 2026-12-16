@@ -5,9 +5,9 @@
  */
 
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -343,5 +343,100 @@ void main() {
         expect(countNonWhite(79, 104, 106, 144), greaterThan(0));
       },
     );
+
+    testWidgets(
+      'QrImageView caches embeddedImage future across rebuilds and invalidates',
+      (tester) async {
+        late ui.Image imgA;
+        late ui.Image imgB;
+        await tester.runAsync(() async {
+          imgA = await _createSolidImage(20, 20, const Color(0xFFFF0000));
+          imgB = await _createSolidImage(20, 20, const Color(0xFF0000FF));
+        });
+
+        final providerA = _CountingImageProvider('a', imgA);
+        final providerB = _CountingImageProvider('b', imgB);
+
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: QrImageView(
+              data: 'first',
+              size: 200,
+              embeddedImage: providerA,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(providerA.resolveCount, 1);
+        expect(find.byType(CustomPaint), findsOneWidget);
+
+        // Rebuild with different data but the same embeddedImage provider:
+        // must reuse the cached Future without re-resolving or flickering.
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: QrImageView(
+              data: 'second',
+              size: 200,
+              embeddedImage: providerA,
+            ),
+          ),
+        );
+        expect(providerA.resolveCount, 1);
+        expect(find.byType(CustomPaint), findsOneWidget);
+
+        // Switch to a different embeddedImage provider: must invalidate cache.
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: QrImageView(
+              data: 'second',
+              size: 200,
+              embeddedImage: providerB,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(providerB.resolveCount, 1);
+        expect(find.byType(CustomPaint), findsOneWidget);
+
+        // Unmount cleanly (verifies cloned image disposal on State.dispose).
+        await tester.pumpWidget(const SizedBox.shrink());
+        imgA.dispose();
+        imgB.dispose();
+      },
+    );
   });
+}
+
+class _CountingImageProvider extends ImageProvider<_CountingImageProvider> {
+  _CountingImageProvider(this.id, this.image);
+
+  final String id;
+  final ui.Image image;
+  int resolveCount = 0;
+
+  @override
+  Future<_CountingImageProvider> obtainKey(ImageConfiguration configuration) {
+    resolveCount++;
+    return SynchronousFuture<_CountingImageProvider>(this);
+  }
+
+  @override
+  ImageStreamCompleter loadImage(
+    _CountingImageProvider key,
+    ImageDecoderCallback decode,
+  ) {
+    return OneFrameImageStreamCompleter(
+      SynchronousFuture<ImageInfo>(ImageInfo(image: image.clone())),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is _CountingImageProvider && other.id == id;
+
+  @override
+  int get hashCode => id.hashCode;
 }

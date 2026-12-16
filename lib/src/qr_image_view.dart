@@ -57,6 +57,7 @@ class QrImageView extends StatefulWidget {
           embeddedImage == null || embeddedWidget == null,
           'Cannot provide both embeddedImage and embeddedWidget',
         ),
+        // ignore: prefer_initializing_formals
         _data = data,
         _bytes = null,
         _qrCode = null;
@@ -385,6 +386,56 @@ class _QrImageViewState extends State<QrImageView> {
   /// The current validation status.
   late QrValidationResult _validationResult;
 
+  Future<ui.Image>? _embeddedImageFuture;
+  ImageProvider? _resolvedImageProvider;
+  double? _resolvedDevicePixelRatio;
+  ImageStream? _activeImageStream;
+  ImageStreamListener? _activeStreamListener;
+  ui.Image? _ownedEmbeddedImage;
+  int _loadGeneration = 0;
+
+  @override
+  void didUpdateWidget(QrImageView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.embeddedImage != oldWidget.embeddedImage) {
+      if (widget.embeddedImage == null) {
+        _clearEmbeddedImage();
+      } else {
+        _invalidateEmbeddedImageFuture();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _clearEmbeddedImage();
+    super.dispose();
+  }
+
+  void _removeActiveListener() {
+    final stream = _activeImageStream;
+    final listener = _activeStreamListener;
+    if (stream != null && listener != null) {
+      stream.removeListener(listener);
+    }
+    _activeImageStream = null;
+    _activeStreamListener = null;
+  }
+
+  void _invalidateEmbeddedImageFuture() {
+    _loadGeneration++;
+    _removeActiveListener();
+    _embeddedImageFuture = null;
+    _resolvedImageProvider = null;
+    _resolvedDevicePixelRatio = null;
+  }
+
+  void _clearEmbeddedImage() {
+    _invalidateEmbeddedImageFuture();
+    _ownedEmbeddedImage?.dispose();
+    _ownedEmbeddedImage = null;
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget._data != null) {
@@ -421,7 +472,7 @@ class _QrImageViewState extends State<QrImageView> {
           // if requesting to embed an image then we need to load via a
           // FutureBuilder because the image provider will be async.
           return FutureBuilder<ui.Image>(
-            future: _loadQrImage(context, widget.embeddedImageStyle),
+            future: _ensureEmbeddedImageFuture(context),
             builder: (ctx, snapshot) {
               if (snapshot.error != null) {
                 debugPrint('snapshot error: ${snapshot.error}');
@@ -429,12 +480,13 @@ class _QrImageViewState extends State<QrImageView> {
                     ? _errorWidget(context, constraints, snapshot.error)
                     : _qrWidget(context, null, widgetSize);
               }
-              if (snapshot.hasData) {
-                final loadedImage = snapshot.data;
-                return _qrWidget(context, loadedImage, widgetSize);
-              } else {
-                return Container();
-              }
+                if (snapshot.connectionState == ConnectionState.done &&
+                    snapshot.hasData) {
+                  final loadedImage = snapshot.data;
+                  return _qrWidget(context, loadedImage, widgetSize);
+                } else {
+                  return Container();
+                }
             },
           );
         } else {
@@ -566,34 +618,68 @@ class _QrImageViewState extends State<QrImageView> {
     );
   }
 
-  late ImageStreamListener streamListener;
+  Future<ui.Image> _ensureEmbeddedImageFuture(BuildContext buildContext) {
+    final provider = widget.embeddedImage!;
+    final dpr = MediaQuery.maybeDevicePixelRatioOf(buildContext) ?? 1.0;
+    if (_embeddedImageFuture != null &&
+        _resolvedImageProvider == provider &&
+        _resolvedDevicePixelRatio == dpr) {
+      return _embeddedImageFuture!;
+    }
 
-  Future<ui.Image> _loadQrImage(
-    BuildContext buildContext,
-    QrEmbeddedImageStyle? style,
-  ) {
-    if (style != null) {}
-
-    final mq = MediaQuery.of(buildContext);
+    _invalidateEmbeddedImageFuture();
+    final generation = _loadGeneration;
     final completer = Completer<ui.Image>();
-    final stream = widget.embeddedImage!.resolve(
-      ImageConfiguration(
-        devicePixelRatio: mq.devicePixelRatio,
-      ),
+    final stream = provider.resolve(
+      ImageConfiguration(devicePixelRatio: dpr),
     );
 
-    streamListener = ImageStreamListener(
-      (info, err) {
-        stream.removeListener(streamListener);
-        completer.complete(info.image);
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener(
+      (info, _) {
+        stream.removeListener(listener);
+        if (_activeStreamListener == listener) {
+          _activeImageStream = null;
+          _activeStreamListener = null;
+        }
+        if (!mounted || generation != _loadGeneration) {
+          info.dispose();
+          return;
+        }
+        final cloned = info.image.clone();
+        info.dispose();
+        final previous = _ownedEmbeddedImage;
+        _ownedEmbeddedImage = cloned;
+        if (previous != null) {
+          previous.dispose();
+        }
+        if (!completer.isCompleted) {
+          completer.complete(cloned);
+        }
       },
-      onError: (err, _) {
-        stream.removeListener(streamListener);
-        completer.completeError(err);
+      onError: (err, stackTrace) {
+        stream.removeListener(listener);
+        if (_activeStreamListener == listener) {
+          _activeImageStream = null;
+          _activeStreamListener = null;
+        }
+        if (mounted &&
+            generation == _loadGeneration &&
+            !completer.isCompleted) {
+          _ownedEmbeddedImage?.dispose();
+          _ownedEmbeddedImage = null;
+          completer.completeError(err, stackTrace);
+        }
       },
     );
-    stream.addListener(streamListener);
-    return completer.future;
+
+    _activeImageStream = stream;
+    _activeStreamListener = listener;
+    _resolvedImageProvider = provider;
+    _resolvedDevicePixelRatio = dpr;
+    _embeddedImageFuture = completer.future;
+    stream.addListener(listener);
+    return _embeddedImageFuture!;
   }
 }
 
