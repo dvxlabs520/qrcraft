@@ -366,6 +366,21 @@ final List<Scenario> scenarios = <Scenario>[
     maxDifferentRatio: 0.001,
   ),
   Scenario(
+    'safe_area_circle_shape',
+    () => _withLogo(
+      const QrEmbeddedImageStyle(
+        safeArea: true,
+        embeddedImageShape: EmbeddedImageShape.circle,
+        shapeColor: Color(0xFFFFEEAA),
+      ),
+    ),
+    data: _logoData,
+    logo: true,
+    intentionalDifference: _sliver,
+    grid: _logoGrid(),
+    maxDifferentRatio: 0.001,
+  ),
+  Scenario(
     'utf8',
     () {
       final size = _fit(_utf8);
