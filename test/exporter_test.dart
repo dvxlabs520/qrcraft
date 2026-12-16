@@ -204,7 +204,7 @@ void main() {
             padding: const EdgeInsets.all(12),
             emptyColor: const Color(0xFFF5F5F5),
             embeddedImageProvider: FileImage(
-              File('test/.images/logo_yakka.png'),
+              File('test/.images/logo.png'),
             ),
             embeddedImageStyle: const QrEmbeddedImageStyle(
               size: Size.square(56),
@@ -236,7 +236,7 @@ void main() {
           backgroundColor: const Color(0xFFFFFFFF),
           emptyColor: const Color(0xFFF3E5F5),
           errorCorrectionLevel: QrErrorCorrectLevel.H,
-          embeddedImage: FileImage(File('test/.images/logo_yakka.png')),
+          embeddedImage: FileImage(File('test/.images/logo.png')),
           embeddedImageStyle: const QrEmbeddedImageStyle(
             size: Size.square(54),
             safeArea: true,

@@ -188,7 +188,7 @@ void main() {
     testWidgets(
       'renders golden for logo with clean safeArea cutout and padding',
       (tester) async {
-        const logoPath = 'test/.images/logo_yakka.png';
+        const logoPath = 'test/.images/logo.png';
         await _pumpWithLogo(
           tester,
           Directionality(
@@ -287,7 +287,7 @@ void main() {
 
         // Also verify QrImageView resolves EdgeInsetsDirectional from ambient
         // Directionality(textDirection: TextDirection.rtl) with an actual logo.
-        const logoPath = 'test/.images/logo_yakka.png';
+        const logoPath = 'test/.images/logo.png';
         final boundaryKey = GlobalKey();
         await _pumpWithLogo(
           tester,

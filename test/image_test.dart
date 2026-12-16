@@ -173,12 +173,12 @@ void main() {
                 version: QrVersions.auto,
                 gapless: true,
                 errorCorrectionLevel: QrErrorCorrectLevel.L,
-                embeddedImage: FileImage(File('test/.images/logo_yakka.png')),
+                embeddedImage: FileImage(File('test/.images/logo.png')),
               ),
             ),
           ),
         ),
-        <String>['test/.images/logo_yakka.png'],
+        <String>['test/.images/logo.png'],
       );
 
       await tester.pumpAndSettle();
