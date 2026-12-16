@@ -52,6 +52,7 @@ class QrPainter extends CustomPainter {
         ),
         assert(padding >= 0, 'The padding cannot be negative'),
         _qr = _validatedQr(data, version, errorCorrectionLevel) {
+    _qrImage = QrImage(_qr);
   }
 
   /// Create a new QrPainter with a pre-validated/created [QrCode] object. This
@@ -75,6 +76,9 @@ class QrPainter extends CustomPainter {
         _qr = qr,
         version = qr.typeNumber,
         errorCorrectionLevel = qr.errorCorrectLevel {
+    // Made here, not when the code is first painted, so that a code with more
+    // data than fits throws an InputTooLongException from the constructor.
+    _qrImage = QrImage(_qr);
   }
 
   /// The QR code version.
@@ -139,7 +143,7 @@ class QrPainter extends CustomPainter {
   final QrCode _qr;
 
   /// QR Image renderer
-  late final QrImage _qrImage = QrImage(_qr);
+  late final QrImage _qrImage;
 
   /// This is the version (after calculating) that we will use if the user has
   /// requested the 'auto' version.
