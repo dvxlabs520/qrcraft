@@ -206,8 +206,24 @@ class QrPainter extends CustomPainter {
     }
   }
 
+  /// Paints the code in the middle of [size]. The code is a square as long as
+  /// the shortest side, so in an area that is not square it is centered, and the
+  /// logo and its clean area are placed over the code, not over the whole area.
   void _paintCode(Canvas canvas, Size size) {
+    final side = size.shortestSide;
+    final dx = (size.width - side) / 2;
+    final dy = (size.height - side) / 2;
+    if (dx == 0 && dy == 0) {
+      _paintSquareCode(canvas, size);
+      return;
+    }
+    canvas.save();
+    canvas.translate(dx, dy);
+    _paintSquareCode(canvas, Size.square(side));
+    canvas.restore();
+  }
 
+  void _paintSquareCode(Canvas canvas, Size size) {
     final paintMetrics = _PaintMetrics(
       containerSize: size.shortestSide,
       moduleCount: _qr.moduleCount,
