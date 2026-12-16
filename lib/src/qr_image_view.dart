@@ -245,6 +245,14 @@ class QrImageView extends StatefulWidget {
   /// Respects [backgroundColor], [padding], [emptyColor], [gradient],
   /// [eyeStyle], [dataModuleStyle], [embeddedImage], and [embeddedImageStyle].
   ///
+  /// Errors:
+  /// - Throws [ArgumentError] if neither [size] nor [QrImageView.size] is
+  ///   positive and finite, if [pixelRatio] is not positive and finite, or if
+  ///   [padding] leaves no positive paintable area.
+  /// - Throws [InputTooLongException] if the data does not fit in [version] at
+  ///   [errorCorrectionLevel].
+  /// - Propagates any image loading error from [embeddedImage].
+  ///
   /// Note: when [embeddedWidget] is set, off-screen export renders the QR
   /// matrix (including the [QrEmbeddedImageStyle.safeArea] cutout if enabled)
   /// without rasterizing the live widget tree. Wrap [QrImageView] in a
@@ -254,9 +262,11 @@ class QrImageView extends StatefulWidget {
     double pixelRatio = 1.0,
     TextDirection textDirection = TextDirection.ltr,
     ImageConfiguration? imageConfiguration,
-  }) {
+  }) async {
     final effectiveSize = size ?? this.size;
-    if (effectiveSize == null || effectiveSize <= 0) {
+    if (effectiveSize == null ||
+        !effectiveSize.isFinite ||
+        effectiveSize <= 0) {
       throw ArgumentError(
         'Provide a positive size parameter or set QrImageView.size.',
       );
@@ -318,6 +328,9 @@ class QrImageView extends StatefulWidget {
 
   /// Exports this [QrImageView] configuration to [ByteData] in the given
   /// [format] (defaults to [ui.ImageByteFormat.png]).
+  ///
+  /// Propagates the same validation, argument, and image-loading errors as
+  /// [toImage]. Returns `null` only if [ui.Image.toByteData] returns `null`.
   Future<ByteData?> toImageData({
     double? size,
     double pixelRatio = 1.0,
@@ -340,6 +353,10 @@ class QrImageView extends StatefulWidget {
 
   /// Exports this [QrImageView] configuration directly to PNG bytes
   /// ([Uint8List]).
+  ///
+  /// Propagates the same validation, argument, and image-loading errors as
+  /// [toImage]. Returns `null` only if PNG encoding in [ui.Image.toByteData]
+  /// returns `null`.
   Future<Uint8List?> toPngBytes({
     double? size,
     double pixelRatio = 1.0,
@@ -369,6 +386,56 @@ class _QrImageViewState extends State<QrImageView> {
 
   /// The current validation status.
   late QrValidationResult _validationResult;
+
+  Future<ui.Image>? _embeddedImageFuture;
+  ImageProvider? _resolvedImageProvider;
+  double? _resolvedDevicePixelRatio;
+  ImageStream? _activeImageStream;
+  ImageStreamListener? _activeStreamListener;
+  ui.Image? _ownedEmbeddedImage;
+  int _loadGeneration = 0;
+
+  @override
+  void didUpdateWidget(QrImageView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.embeddedImage != oldWidget.embeddedImage) {
+      if (widget.embeddedImage == null) {
+        _clearEmbeddedImage();
+      } else {
+        _invalidateEmbeddedImageFuture();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _clearEmbeddedImage();
+    super.dispose();
+  }
+
+  void _removeActiveListener() {
+    final stream = _activeImageStream;
+    final listener = _activeStreamListener;
+    if (stream != null && listener != null) {
+      stream.removeListener(listener);
+    }
+    _activeImageStream = null;
+    _activeStreamListener = null;
+  }
+
+  void _invalidateEmbeddedImageFuture() {
+    _loadGeneration++;
+    _removeActiveListener();
+    _embeddedImageFuture = null;
+    _resolvedImageProvider = null;
+    _resolvedDevicePixelRatio = null;
+  }
+
+  void _clearEmbeddedImage() {
+    _invalidateEmbeddedImageFuture();
+    _ownedEmbeddedImage?.dispose();
+    _ownedEmbeddedImage = null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -406,7 +473,7 @@ class _QrImageViewState extends State<QrImageView> {
           // if requesting to embed an image then we need to load via a
           // FutureBuilder because the image provider will be async.
           return FutureBuilder<ui.Image>(
-            future: _loadQrImage(context, widget.embeddedImageStyle),
+            future: _ensureEmbeddedImageFuture(context),
             builder: (ctx, snapshot) {
               if (snapshot.error != null) {
                 debugPrint('snapshot error: ${snapshot.error}');
@@ -414,12 +481,13 @@ class _QrImageViewState extends State<QrImageView> {
                     ? _errorWidget(context, constraints, snapshot.error)
                     : _qrWidget(context, null, widgetSize);
               }
-              if (snapshot.hasData) {
-                final loadedImage = snapshot.data;
-                return _qrWidget(context, loadedImage, widgetSize);
-              } else {
-                return Container();
-              }
+                if (snapshot.connectionState == ConnectionState.done &&
+                    snapshot.hasData) {
+                  final loadedImage = snapshot.data;
+                  return _qrWidget(context, loadedImage, widgetSize);
+                } else {
+                  return Container();
+                }
             },
           );
         } else {
@@ -498,6 +566,7 @@ class _QrImageViewState extends State<QrImageView> {
       embeddedImageStyle: widget.embeddedImageStyle,
       embeddedImage: image,
       embeddedExclusionSize: exclusionSize,
+      textDirection: Directionality.maybeOf(context) ?? TextDirection.ltr,
       eyeStyle: widget.eyeStyle,
       dataModuleStyle: widget.dataModuleStyle,
       gradient: widget.gradient,
@@ -550,34 +619,68 @@ class _QrImageViewState extends State<QrImageView> {
     );
   }
 
-  late ImageStreamListener streamListener;
+  Future<ui.Image> _ensureEmbeddedImageFuture(BuildContext buildContext) {
+    final provider = widget.embeddedImage!;
+    final dpr = MediaQuery.maybeDevicePixelRatioOf(buildContext) ?? 1.0;
+    if (_embeddedImageFuture != null &&
+        _resolvedImageProvider == provider &&
+        _resolvedDevicePixelRatio == dpr) {
+      return _embeddedImageFuture!;
+    }
 
-  Future<ui.Image> _loadQrImage(
-    BuildContext buildContext,
-    QrEmbeddedImageStyle? style,
-  ) {
-    if (style != null) {}
-
-    final mq = MediaQuery.of(buildContext);
+    _invalidateEmbeddedImageFuture();
+    final generation = _loadGeneration;
     final completer = Completer<ui.Image>();
-    final stream = widget.embeddedImage!.resolve(
-      ImageConfiguration(
-        devicePixelRatio: mq.devicePixelRatio,
-      ),
+    final stream = provider.resolve(
+      ImageConfiguration(devicePixelRatio: dpr),
     );
 
-    streamListener = ImageStreamListener(
-      (info, err) {
-        stream.removeListener(streamListener);
-        completer.complete(info.image);
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener(
+      (info, _) {
+        stream.removeListener(listener);
+        if (_activeStreamListener == listener) {
+          _activeImageStream = null;
+          _activeStreamListener = null;
+        }
+        if (!mounted || generation != _loadGeneration) {
+          info.dispose();
+          return;
+        }
+        final cloned = info.image.clone();
+        info.dispose();
+        final previous = _ownedEmbeddedImage;
+        _ownedEmbeddedImage = cloned;
+        if (previous != null) {
+          previous.dispose();
+        }
+        if (!completer.isCompleted) {
+          completer.complete(cloned);
+        }
       },
-      onError: (err, _) {
-        stream.removeListener(streamListener);
-        completer.completeError(err);
+      onError: (err, stackTrace) {
+        stream.removeListener(listener);
+        if (_activeStreamListener == listener) {
+          _activeImageStream = null;
+          _activeStreamListener = null;
+        }
+        if (mounted &&
+            generation == _loadGeneration &&
+            !completer.isCompleted) {
+          _ownedEmbeddedImage?.dispose();
+          _ownedEmbeddedImage = null;
+          completer.completeError(err, stackTrace);
+        }
       },
     );
-    stream.addListener(streamListener);
-    return completer.future;
+
+    _activeImageStream = stream;
+    _activeStreamListener = listener;
+    _resolvedImageProvider = provider;
+    _resolvedDevicePixelRatio = dpr;
+    _embeddedImageFuture = completer.future;
+    stream.addListener(listener);
+    return _embeddedImageFuture!;
   }
 }
 

@@ -195,10 +195,10 @@ class QrDataModuleStyle {
     this.color,
     this.borderRadius = 0,
     this.roundedOutsideCorners = false,
-    double? outsideBorderRadius,
+    this._outsideBorderRadius,
     this.painter,
     this.gradient,
-  }) : _outsideBorderRadius = outsideBorderRadius;
+  });
 
   /// Data module shape.
   final QrDataModuleShape dataModuleShape;
@@ -307,11 +307,17 @@ class QrEmbeddedImageStyle {
 
   /// Extra margin in logical pixels added around the scaled [safeArea] cutout.
   ///
-  /// Defaults to [EdgeInsets.zero]. Only takes effect when [safeArea] is
-  /// `true`.
-  final EdgeInsets safeAreaPadding;
+  /// Accepts any [EdgeInsetsGeometry], including [EdgeInsetsDirectional],
+  /// which is resolved using the painter's [TextDirection] (or the ambient
+  /// [Directionality] in `QrImageView`). Defaults to [EdgeInsets.zero]. Only
+  /// takes effect when [safeArea] is `true`.
+  final EdgeInsetsGeometry safeAreaPadding;
 
   /// Optional background shape drawn behind the embedded image.
+  ///
+  /// Setting this to [EmbeddedImageShape.circle] only changes the backing
+  /// shape; the [safeArea] cutout remains rectangular (matching `qr_flutter`
+  /// 4.1.0) unless [clipShape] is also set to [EmbeddedImageShape.circle].
   final EmbeddedImageShape embeddedImageShape;
 
   /// Optional clip shape applied to the embedded image or widget itself.

@@ -111,6 +111,83 @@ void main() {
     );
 
     testWidgets(
+      'embeddedImageShape circle without clipShape keeps rectangular cutout',
+      (tester) async {
+        const canvasSize = 240.0;
+        const logoSize = 60.0;
+        ByteData? rectCutoutRgba;
+        ByteData? circleCutoutRgba;
+
+        await tester.runAsync(() async {
+          final logo = await _createSolidImage(
+            60,
+            60,
+            const Color(0x00000000),
+          );
+          final rectPainter = QrPainter(
+            data: 'https://qrcraft.dev/safe-area-shape-compat-test',
+            version: QrVersions.auto,
+            errorCorrectionLevel: QrErrorCorrectLevel.H,
+            gapless: true,
+            embeddedImage: logo,
+            embeddedImageStyle: const QrEmbeddedImageStyle(
+              size: Size.square(logoSize),
+              safeArea: true,
+              embeddedImageShape: EmbeddedImageShape.circle,
+              shapeColor: Color(0x00000000),
+            ),
+          );
+          final circlePainter = QrPainter(
+            data: 'https://qrcraft.dev/safe-area-shape-compat-test',
+            version: QrVersions.auto,
+            errorCorrectionLevel: QrErrorCorrectLevel.H,
+            gapless: true,
+            embeddedImage: logo,
+            embeddedImageStyle: const QrEmbeddedImageStyle(
+              size: Size.square(logoSize),
+              safeArea: true,
+              clipShape: EmbeddedImageShape.circle,
+            ),
+          );
+
+          final rectImg = await rectPainter.toImage(canvasSize);
+          rectCutoutRgba =
+              await rectImg.toByteData(format: ui.ImageByteFormat.rawRgba);
+          rectImg.dispose();
+
+          final circleImg = await circlePainter.toImage(canvasSize);
+          circleCutoutRgba =
+              await circleImg.toByteData(format: ui.ImageByteFormat.rawRgba);
+          circleImg.dispose();
+          logo.dispose();
+        });
+
+        final rectBytes = rectCutoutRgba!.buffer.asUint8List();
+        final circleBytes = circleCutoutRgba!.buffer.asUint8List();
+        const width = 240;
+
+        // Inside the 60x60 bounding box [90, 150), the rectangular cutout
+        // removes all dark pixels (including corners outside the circle),
+        // while the circular cutout leaves dark modules in the corners.
+        var darkInRectBox = 0;
+        var darkInCircleBox = 0;
+        for (var y = 90; y < 150; y++) {
+          for (var x = 90; x < 150; x++) {
+            final idx = (y * width + x) * 4;
+            if (rectBytes[idx + 3] > 0) {
+              darkInRectBox++;
+            }
+            if (circleBytes[idx + 3] > 0) {
+              darkInCircleBox++;
+            }
+          }
+        }
+        expect(darkInRectBox, 0);
+        expect(darkInCircleBox, greaterThan(0));
+      },
+    );
+
+    testWidgets(
       'renders golden for circular clipped logo with clean cutout',
       (tester) async {
         const logoPath = 'test/.images/logo_yakka.png';

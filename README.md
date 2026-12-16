@@ -241,10 +241,13 @@ QrImageView logoCode() => QrImageView(
 ```
 
 `safeArea` skips modules that intersect the cutout. `safeAreaMultiplier`
-scales the reserved size before `safeAreaPadding` adds space.
-`clipShape` crops the content. Use `EmbeddedImageShape.square` with
-`borderRadius` for rounded corners. To draw a backing shape, set
-`embeddedImageShape` and `shapeColor`.
+scales the reserved size before `safeAreaPadding` adds space (accepts any
+`EdgeInsetsGeometry`, including `EdgeInsetsDirectional`). `clipShape` crops
+the content; setting `clipShape: EmbeddedImageShape.circle` with `safeArea`
+also makes the cutout circular, whereas `embeddedImageShape` alone keeps a
+rectangular cutout. Use `EmbeddedImageShape.square` with `borderRadius` for
+rounded corners. To draw a backing shape, set `embeddedImageShape` and
+`shapeColor`.
 
 Use `embeddedWidget` instead of `embeddedImage` for a live overlay:
 
@@ -311,9 +314,14 @@ Future<Uint8List?> exportCode() => QrExporter.toPngBytes(
 );
 ```
 
-This produces a 580 × 580 PNG. Check for `null` before using the bytes.
-Supply either `data` or `qr` to the exporter. For a logo, pass either
-`embeddedImageProvider` or a decoded `embeddedImage`.
+This produces a 580 × 580 PNG. Supply either `data` or `qr` to the exporter.
+For a logo, pass either `embeddedImageProvider` or a decoded `embeddedImage`.
+Invalid arguments (`size <= 0`, `pixelRatio <= 0`, padding leaving no
+paintable area, or missing/conflicting inputs) throw `ArgumentError`,
+unsupported versions throw `QrUnsupportedVersionException`, oversized
+payloads throw `InputTooLongException`, and image-loading errors propagate.
+`toImageData` and `toPngBytes` return `null` only when `ui.Image.toByteData`
+fails to encode; check for `null` before using the bytes.
 
 For a canvas, pass a `QrPainter` to `CustomPaint`. You can also export the
 same painter directly:
@@ -371,8 +379,8 @@ Dispose the returned `ui.Image` when finished.
 | `color` | `Color?` | `null`. Optional image tint. |
 | `safeArea` | `bool` | `false`. Enable to reserve space behind the overlay. |
 | `safeAreaMultiplier` | `double` | `1`. Scales the cutout independently of the overlay. |
-| `safeAreaPadding` | `EdgeInsets` | `EdgeInsets.zero`. Extra margin around the scaled cutout. |
-| `clipShape` | `EmbeddedImageShape` | `none`. Use `square` or `circle` to clip the content. |
-| `embeddedImageShape` | `EmbeddedImageShape` | `none`. Backing shape behind the content. |
+| `safeAreaPadding` | `EdgeInsetsGeometry` | `EdgeInsets.zero`. Extra margin around the scaled cutout; supports `EdgeInsetsDirectional`. |
+| `clipShape` | `EmbeddedImageShape` | `none`. Use `square` or `circle` to clip the content; `circle` also makes the `safeArea` cutout circular. |
+| `embeddedImageShape` | `EmbeddedImageShape` | `none`. Backing shape behind the content (keeps a rectangular `safeArea` unless `clipShape` is `circle`). |
 | `shapeColor` | `Color?` | `null`. Override the backing shape's fill. |
 | `borderRadius` | `double` | `0`. Applies to square clips and backing shapes. |
