@@ -18,7 +18,7 @@ cp "$root/test/.images/logo_yakka.png" "$work/test/.images/"
 cp "$root/test/support/render.dart" "$work/test/support/"
 sed "s#package:qrcraft/qrcraft.dart#package:qr_flutter/qr_flutter.dart#" \
   "$root/test/differential/scenarios.dart" > "$work/test/differential/scenarios.dart"
-cp "$root/tool/baseline_render_test.dart" "$work/test/baseline_render_test.dart"
+cp "$root/tool/baseline_render_test.dart.template" "$work/test/baseline_render_test.dart"
 
 out="$root/test/differential/baseline"
 rm -rf "$out"
