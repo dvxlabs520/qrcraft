@@ -25,6 +25,7 @@ class QrImageView extends StatefulWidget {
     this.size,
     this.padding = const EdgeInsets.all(10.0),
     this.backgroundColor = const Color(0x00000000),
+    this.emptyColor,
     @Deprecated('use colors in eyeStyle and dataModuleStyle instead')
     this.foregroundColor = const Color(0xFF000000),
     this.version = QrVersions.auto,
@@ -58,6 +59,7 @@ class QrImageView extends StatefulWidget {
     this.size,
     this.padding = const EdgeInsets.all(10.0),
     this.backgroundColor = const Color(0x00000000),
+    this.emptyColor,
     @Deprecated('use colors in eyeStyle and dataModuleStyle instead')
     this.foregroundColor = const Color(0xFF000000),
     this.version = QrVersions.auto,
@@ -93,6 +95,12 @@ class QrImageView extends StatefulWidget {
 
   /// The background color of the final QR code widget.
   final Color backgroundColor;
+
+  /// The color used to paint empty (light) modules of the QR code.
+  ///
+  /// When `null` (the default), empty modules are left transparent so
+  /// [backgroundColor] shows through.
+  final Color? emptyColor;
 
   /// The foreground color of the final QR code widget.
   @Deprecated('use colors in eyeStyle and dataModuleStyle instead')
@@ -225,12 +233,13 @@ class _QrImageViewState extends State<QrImageView> {
       qr: _qr!,
       // ignore: deprecated_member_use_from_same_package
       color: widget.foregroundColor,
+      emptyColor: widget.emptyColor ?? const Color(0x00ffffff),
       gapless: widget.gapless,
       embeddedImageStyle: widget.embeddedImageStyle,
       embeddedImage: image,
       eyeStyle: widget.eyeStyle,
       dataModuleStyle: widget.dataModuleStyle,
-      gradient: widget.gradient
+      gradient: widget.gradient,
     );
     return _QrContentView(
       edgeLength: edgeLength,

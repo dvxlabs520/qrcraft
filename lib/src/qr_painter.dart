@@ -7,8 +7,8 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:qr/qr.dart';
 
 import 'errors.dart';
@@ -34,9 +34,6 @@ class QrPainter extends CustomPainter {
     this.errorCorrectionLevel = QrErrorCorrectLevel.L,
     @Deprecated('use colors in eyeStyle and dataModuleStyle instead')
     this.color = _qrDefaultColor,
-    @Deprecated(
-      'You should use the background color value of your container widget',
-    )
     this.emptyColor = _qrDefaultEmptyColor,
     this.gapless = false,
     this.embeddedImage,
@@ -58,9 +55,6 @@ class QrPainter extends CustomPainter {
     required QrCode qr,
     @Deprecated('use colors in eyeStyle and dataModuleStyle instead')
     this.color = _qrDefaultColor,
-    @Deprecated(
-      'You should use the background color value of your container widget',
-    )
     this.emptyColor = _qrDefaultEmptyColor,
     this.gapless = false,
     this.embeddedImage,
@@ -88,10 +82,12 @@ class QrPainter extends CustomPainter {
   /// The gradient for all (dataModuleShape, eyeShape, embeddedImageShape)
   final Gradient? gradient;
 
-  /// The color of the non-squares (background).
-  @Deprecated(
-      'You should use the background color value of your container widget')
-  final Color emptyColor; // the other color
+  /// The color used to paint empty (light) modules and the inner ring of
+  /// finder patterns.
+  ///
+  /// Defaults to transparent (`Color(0x00ffffff)`), in which case empty
+  /// modules are skipped and only dark modules are painted.
+  final Color emptyColor;
   /// If set to false, the painter will leave a 1px gap between each of the
   /// squares.
   final bool gapless;
@@ -292,7 +288,8 @@ class QrPainter extends CustomPainter {
 
     final emptyPixelPaint = _paintCache
         .firstPaint(QrCodeElement.codePixelEmpty);
-    emptyPixelPaint!.color = _qrDefaultEmptyColor;
+    emptyPixelPaint!.color = emptyColor;
+    final hasEmptyColor = emptyColor.a > 0;
 
     final borderRadius = Radius
         .circular(dataModuleStyle.borderRadius);
@@ -307,89 +304,175 @@ class QrPainter extends CustomPainter {
           continue;
         }
         final isDark = _qrImage.isDark(y, x);
-        final paint = isDark ? pixelPaint : emptyPixelPaint;
-        if (!isDark && !isRoundedOutsideCorners) {
+        if (!isDark && !hasEmptyColor && !isRoundedOutsideCorners) {
           continue;
         }
         // paint a pixel
-        final squareRect = _createDataModuleRect(paintMetrics, x, y, gap);
+        final squareRect = isDark
+            ? _createDataModuleRect(paintMetrics, x, y, gap)
+            : _createEmptyModuleRect(paintMetrics, x, y, gap);
         // check safeArea
-        if(embeddedImageStyle.safeArea
-            && safeAreaRect?.overlaps(squareRect) == true) continue;
-        switch(dataModuleStyle.dataModuleShape) {
+        if (embeddedImageStyle.safeArea &&
+            safeAreaRect?.overlaps(squareRect) == true) {
+          continue;
+        }
+        if (!isDark) {
+          if (hasEmptyColor) {
+            switch (dataModuleStyle.dataModuleShape) {
+              case QrDataModuleShape.square:
+                canvas.drawRect(squareRect, emptyPixelPaint);
+                break;
+              case QrDataModuleShape.circle:
+                final roundedRect = RRect.fromRectAndRadius(
+                  squareRect,
+                  Radius.circular(squareRect.width / 2),
+                );
+                canvas.drawRRect(roundedRect, emptyPixelPaint);
+                break;
+            }
+          }
+          if (isRoundedOutsideCorners &&
+              dataModuleStyle.dataModuleShape == QrDataModuleShape.square &&
+              dataModuleStyle.borderRadius > 0) {
+            final isDarkLeft = _isDarkOnSide(
+              x - 1,
+              y,
+              safeAreaRect,
+              paintMetrics,
+              gap,
+            );
+            final isDarkTop = _isDarkOnSide(
+              x,
+              y - 1,
+              safeAreaRect,
+              paintMetrics,
+              gap,
+            );
+            final isDarkRight = _isDarkOnSide(
+              x + 1,
+              y,
+              safeAreaRect,
+              paintMetrics,
+              gap,
+            );
+            final isDarkBottom = _isDarkOnSide(
+              x,
+              y + 1,
+              safeAreaRect,
+              paintMetrics,
+              gap,
+            );
+            final isDarkTopLeft = _isDarkOnSide(
+              x - 1,
+              y - 1,
+              safeAreaRect,
+              paintMetrics,
+              gap,
+            );
+            final isDarkTopRight = _isDarkOnSide(
+              x + 1,
+              y - 1,
+              safeAreaRect,
+              paintMetrics,
+              gap,
+            );
+            final isDarkBottomLeft = _isDarkOnSide(
+              x - 1,
+              y + 1,
+              safeAreaRect,
+              paintMetrics,
+              gap,
+            );
+            final isDarkBottomRight = _isDarkOnSide(
+              x + 1,
+              y + 1,
+              safeAreaRect,
+              paintMetrics,
+              gap,
+            );
+
+            final roundedRect = RRect.fromRectAndCorners(
+              squareRect,
+              topLeft: isDarkTop && isDarkLeft && isDarkTopLeft
+                  ? outsideBorderRadius
+                  : Radius.zero,
+              topRight: isDarkTop && isDarkRight && isDarkTopRight
+                  ? outsideBorderRadius
+                  : Radius.zero,
+              bottomLeft: isDarkBottom && isDarkLeft && isDarkBottomLeft
+                  ? outsideBorderRadius
+                  : Radius.zero,
+              bottomRight: isDarkBottom && isDarkRight && isDarkBottomRight
+                  ? outsideBorderRadius
+                  : Radius.zero,
+            );
+            canvas.drawPath(
+              Path.combine(
+                PathOperation.difference,
+                Path()..addRect(squareRect),
+                Path()
+                  ..addRRect(roundedRect)
+                  ..close(),
+              ),
+              pixelPaint,
+            );
+          }
+          continue;
+        }
+        switch (dataModuleStyle.dataModuleShape) {
           case QrDataModuleShape.square:
-            if(dataModuleStyle.borderRadius > 0) {
-
+            if (dataModuleStyle.borderRadius > 0) {
               // If pixel isDark == true and outside safe area
-              // than can't be rounded
-              final isDarkLeft = _isDarkOnSide(x - 1, y,
-                  safeAreaRect, paintMetrics, gap);
-              final isDarkTop = _isDarkOnSide(x, y - 1,
-                  safeAreaRect, paintMetrics, gap);
-              final isDarkRight =  _isDarkOnSide(x + 1, y,
-                  safeAreaRect, paintMetrics, gap);
-              final isDarkBottom =  _isDarkOnSide(x, y + 1,
-                  safeAreaRect, paintMetrics, gap);
+              // then can't be rounded
+              final isDarkLeft = _isDarkOnSide(
+                x - 1,
+                y,
+                safeAreaRect,
+                paintMetrics,
+                gap,
+              );
+              final isDarkTop = _isDarkOnSide(
+                x,
+                y - 1,
+                safeAreaRect,
+                paintMetrics,
+                gap,
+              );
+              final isDarkRight = _isDarkOnSide(
+                x + 1,
+                y,
+                safeAreaRect,
+                paintMetrics,
+                gap,
+              );
+              final isDarkBottom = _isDarkOnSide(
+                x,
+                y + 1,
+                safeAreaRect,
+                paintMetrics,
+                gap,
+              );
 
-              if(!isDark && isRoundedOutsideCorners) {
-                final isDarkTopLeft =  _isDarkOnSide(x - 1, y - 1,
-                    safeAreaRect, paintMetrics, gap);;
-                final isDarkTopRight =  _isDarkOnSide(x + 1, y - 1,
-                    safeAreaRect, paintMetrics, gap);;
-                final isDarkBottomLeft =  _isDarkOnSide(x - 1, y + 1,
-                    safeAreaRect, paintMetrics, gap);;
-                final isDarkBottomRight =  _isDarkOnSide(x + 1, y + 1,
-                    safeAreaRect, paintMetrics, gap);;
-
-                final roundedRect = RRect.fromRectAndCorners(
-                  squareRect,
-                  topLeft: isDarkTop && isDarkLeft && isDarkTopLeft
-                      ? outsideBorderRadius
-                      : Radius.zero,
-                  topRight: isDarkTop && isDarkRight && isDarkTopRight
-                      ? outsideBorderRadius
-                      : Radius.zero,
-                  bottomLeft: isDarkBottom && isDarkLeft && isDarkBottomLeft
-                      ? outsideBorderRadius
-                      : Radius.zero,
-                  bottomRight: isDarkBottom && isDarkRight && isDarkBottomRight
-                      ? outsideBorderRadius
-                      : Radius.zero,
-                );
-                canvas.drawPath(
-                  Path.combine(
-                    PathOperation.difference,
-                    Path()..addRect(squareRect),
-                    Path()..addRRect(roundedRect)..close(),
-                  ),
-                  pixelPaint,
-                );
-              } else {
-                final roundedRect = RRect.fromRectAndCorners(
-                  squareRect,
-                  topLeft: isDarkTop || isDarkLeft
-                      ? Radius.zero
-                      : borderRadius,
-                  topRight: isDarkTop || isDarkRight
-                      ? Radius.zero
-                      : borderRadius,
-                  bottomLeft: isDarkBottom || isDarkLeft
-                      ? Radius.zero
-                      : borderRadius,
-                  bottomRight: isDarkBottom || isDarkRight
-                      ? Radius.zero
-                      : borderRadius,
-                );
-                canvas.drawRRect(roundedRect, paint);
-              }
+              final roundedRect = RRect.fromRectAndCorners(
+                squareRect,
+                topLeft: isDarkTop || isDarkLeft ? Radius.zero : borderRadius,
+                topRight: isDarkTop || isDarkRight ? Radius.zero : borderRadius,
+                bottomLeft:
+                    isDarkBottom || isDarkLeft ? Radius.zero : borderRadius,
+                bottomRight:
+                    isDarkBottom || isDarkRight ? Radius.zero : borderRadius,
+              );
+              canvas.drawRRect(roundedRect, pixelPaint);
             } else {
-              canvas.drawRect(squareRect, paint);
+              canvas.drawRect(squareRect, pixelPaint);
             }
             break;
           default:
-            final roundedRect = RRect.fromRectAndRadius(squareRect,
-                Radius.circular(squareRect.width / 2));
-            canvas.drawRRect(roundedRect, paint);
+            final roundedRect = RRect.fromRectAndRadius(
+              squareRect,
+              Radius.circular(squareRect.width / 2),
+            );
+            canvas.drawRRect(roundedRect, pixelPaint);
             break;
         }
       }
@@ -438,7 +521,12 @@ class QrPainter extends CustomPainter {
         : false;
   }
 
-  Rect _createDataModuleRect(_PaintMetrics paintMetrics, int x, int y, num gap) {
+  Rect _createDataModuleRect(
+    _PaintMetrics paintMetrics,
+    int x,
+    int y,
+    num gap,
+  ) {
     final left = paintMetrics.inset + (x * (paintMetrics.pixelSize + gap));
     final top = paintMetrics.inset + (y * (paintMetrics.pixelSize + gap));
     var pixelHTweak = 0.0;
@@ -447,6 +535,36 @@ class QrPainter extends CustomPainter {
       pixelHTweak = 0.5;
     }
     if (gapless && _hasAdjacentVerticalPixel(x, y, _qr!.moduleCount)) {
+      pixelVTweak = 0.5;
+    }
+    return Rect.fromLTWH(
+      left,
+      top,
+      paintMetrics.pixelSize + pixelHTweak,
+      paintMetrics.pixelSize + pixelVTweak,
+    );
+  }
+
+  Rect _createEmptyModuleRect(
+    _PaintMetrics paintMetrics,
+    int x,
+    int y,
+    num gap,
+  ) {
+    final left = paintMetrics.inset + (x * (paintMetrics.pixelSize + gap));
+    final top = paintMetrics.inset + (y * (paintMetrics.pixelSize + gap));
+    var pixelHTweak = 0.0;
+    var pixelVTweak = 0.0;
+    if (gapless &&
+        x + 1 < _qr!.moduleCount &&
+        !_isFinderPatternPosition(x + 1, y) &&
+        !_qrImage.isDark(y, x + 1)) {
+      pixelHTweak = 0.5;
+    }
+    if (gapless &&
+        y + 1 < _qr!.moduleCount &&
+        !_isFinderPatternPosition(x, y + 1) &&
+        !_qrImage.isDark(y + 1, x)) {
       pixelVTweak = 0.5;
     }
     return Rect.fromLTWH(
@@ -565,7 +683,7 @@ class QrPainter extends CustomPainter {
         canvas.drawRRect(roundedOuterStrokeRect, outerPaint);
 
         final roundedInnerStrokeRect =
-        RRect.fromRectAndRadius(outerRect, Radius.circular(innerRadius));
+            RRect.fromRectAndRadius(innerRect, Radius.circular(innerRadius));
         canvas.drawRRect(roundedInnerStrokeRect, innerPaint);
 
         final roundedDotStrokeRect =
@@ -630,11 +748,14 @@ class QrPainter extends CustomPainter {
       return errorCorrectionLevel != oldPainter.errorCorrectionLevel ||
           _calcVersion != oldPainter._calcVersion ||
           _qr != oldPainter._qr ||
+          color != oldPainter.color ||
+          emptyColor != oldPainter.emptyColor ||
           gapless != oldPainter.gapless ||
           embeddedImage != oldPainter.embeddedImage ||
           embeddedImageStyle != oldPainter.embeddedImageStyle ||
           eyeStyle != oldPainter.eyeStyle ||
-          dataModuleStyle != oldPainter.dataModuleStyle;
+          dataModuleStyle != oldPainter.dataModuleStyle ||
+          gradient != oldPainter.gradient;
     }
     return true;
   }
