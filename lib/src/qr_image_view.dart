@@ -243,6 +243,14 @@ class QrImageView extends StatefulWidget {
   /// Respects [backgroundColor], [padding], [emptyColor], [gradient],
   /// [eyeStyle], [dataModuleStyle], [embeddedImage], and [embeddedImageStyle].
   ///
+  /// Errors:
+  /// - Throws [ArgumentError] if neither [size] nor [QrImageView.size] is
+  ///   positive and finite, if [pixelRatio] is not positive and finite, or if
+  ///   [padding] leaves no positive paintable area.
+  /// - Throws [InputTooLongException] if the data does not fit in [version] at
+  ///   [errorCorrectionLevel].
+  /// - Propagates any image loading error from [embeddedImage].
+  ///
   /// Note: when [embeddedWidget] is set, off-screen export renders the QR
   /// matrix (including the [QrEmbeddedImageStyle.safeArea] cutout if enabled)
   /// without rasterizing the live widget tree. Wrap [QrImageView] in a
@@ -252,9 +260,11 @@ class QrImageView extends StatefulWidget {
     double pixelRatio = 1.0,
     TextDirection textDirection = TextDirection.ltr,
     ImageConfiguration? imageConfiguration,
-  }) {
+  }) async {
     final effectiveSize = size ?? this.size;
-    if (effectiveSize == null || effectiveSize <= 0) {
+    if (effectiveSize == null ||
+        !effectiveSize.isFinite ||
+        effectiveSize <= 0) {
       throw ArgumentError(
         'Provide a positive size parameter or set QrImageView.size.',
       );
@@ -316,6 +326,9 @@ class QrImageView extends StatefulWidget {
 
   /// Exports this [QrImageView] configuration to [ByteData] in the given
   /// [format] (defaults to [ui.ImageByteFormat.png]).
+  ///
+  /// Propagates the same validation, argument, and image-loading errors as
+  /// [toImage]. Returns `null` only if [ui.Image.toByteData] returns `null`.
   Future<ByteData?> toImageData({
     double? size,
     double pixelRatio = 1.0,
@@ -338,6 +351,10 @@ class QrImageView extends StatefulWidget {
 
   /// Exports this [QrImageView] configuration directly to PNG bytes
   /// ([Uint8List]).
+  ///
+  /// Propagates the same validation, argument, and image-loading errors as
+  /// [toImage]. Returns `null` only if PNG encoding in [ui.Image.toByteData]
+  /// returns `null`.
   Future<Uint8List?> toPngBytes({
     double? size,
     double pixelRatio = 1.0,

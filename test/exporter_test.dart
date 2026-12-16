@@ -27,7 +27,112 @@ void main() {
   group('Export to ui.Image and PNG bytes (#225, #189, #170)', () {
     test('QrImageView.toImage throws ArgumentError when size is omitted', () {
       final view = QrImageView(data: 'no size');
-      expect(view.toImage, throwsArgumentError);
+      expect(view.toImage(), throwsArgumentError);
+    });
+
+    group('error contract (QA-8)', () {
+      test('QrExporter throws ArgumentError on invalid arguments', () async {
+        await expectLater(
+          QrExporter.toPngBytes(size: 200),
+          throwsArgumentError,
+        );
+        final qr = QrCode.fromData(
+          data: 'ok',
+          errorCorrectLevel: QrErrorCorrectLevel.L,
+        );
+        await expectLater(
+          QrExporter.toPngBytes(data: 'ok', qr: qr, size: 200),
+          throwsArgumentError,
+        );
+        await expectLater(
+          QrExporter.toPngBytes(data: 'ok', size: 0),
+          throwsArgumentError,
+        );
+        await expectLater(
+          QrExporter.toImageData(data: 'ok', size: -10),
+          throwsArgumentError,
+        );
+        await expectLater(
+          QrExporter.toImage(data: 'ok', size: 200, pixelRatio: 0),
+          throwsArgumentError,
+        );
+        await expectLater(
+          QrExporter.toPngBytes(
+            data: 'ok',
+            size: 100,
+            padding: const EdgeInsets.all(60),
+          ),
+          throwsArgumentError,
+        );
+      });
+
+      test(
+        'QrExporter throws QrUnsupportedVersionException on invalid version',
+        () async {
+          await expectLater(
+            QrExporter.toPngBytes(data: 'ok', version: 41, size: 200),
+            throwsA(isA<QrUnsupportedVersionException>()),
+          );
+          await expectLater(
+            QrExporter.toImageData(data: 'ok', version: 0, size: 200),
+            throwsA(isA<QrUnsupportedVersionException>()),
+          );
+        },
+      );
+
+      test(
+        'QrExporter throws InputTooLongException when payload exceeds capacity',
+        () async {
+          await expectLater(
+            QrExporter.toPngBytes(data: 'a' * 5000, size: 200),
+            throwsA(isA<InputTooLongException>()),
+          );
+          await expectLater(
+            QrExporter.toImageData(data: 'a' * 200, version: 1, size: 200),
+            throwsA(isA<InputTooLongException>()),
+          );
+          await expectLater(
+            QrExporter.toImage(data: 'a' * 200, version: 1, size: 200),
+            throwsA(isA<InputTooLongException>()),
+          );
+        },
+      );
+
+      test('QrPainter export methods throw ArgumentError on invalid params',
+          () async {
+        final painter = QrPainter(data: 'ok', version: QrVersions.auto);
+        expect(() => painter.toPicture(0), throwsArgumentError);
+        expect(() => painter.toPicture(-5), throwsArgumentError);
+        expect(
+          () => painter.toPicture(200, pixelRatio: 0),
+          throwsArgumentError,
+        );
+        expect(
+          () => painter.toPicture(100, padding: const EdgeInsets.all(50)),
+          throwsArgumentError,
+        );
+        await expectLater(painter.toImage(0), throwsArgumentError);
+        await expectLater(painter.toImageData(0), throwsArgumentError);
+        await expectLater(painter.toPngBytes(0), throwsArgumentError);
+      });
+
+      test('QrImageView export methods propagate validation and arg errors',
+          () async {
+        final tooLong = QrImageView(data: 'a' * 5000, size: 200);
+        await expectLater(
+          tooLong.toPngBytes(),
+          throwsA(isA<InputTooLongException>()),
+        );
+        final invalidSize = QrImageView(data: 'ok', size: 200);
+        await expectLater(
+          invalidSize.toPngBytes(size: -1),
+          throwsArgumentError,
+        );
+        await expectLater(
+          invalidSize.toPngBytes(pixelRatio: 0),
+          throwsArgumentError,
+        );
+      });
     });
 
     testWidgets(

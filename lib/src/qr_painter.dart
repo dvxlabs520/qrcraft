@@ -1171,6 +1171,12 @@ class QrPainter extends CustomPainter {
   ///
   /// Optionally fills [backgroundColor], applies [padding] (resolved using
   /// [textDirection]), and scales the drawing by [pixelRatio].
+  ///
+  /// The export [padding] is applied outside [paint], so it **adds to**
+  /// [QrPainter.padding] when both are non-zero.
+  ///
+  /// Throws an [ArgumentError] if [size] or [pixelRatio] is not positive and
+  /// finite, or if [padding] leaves no positive paintable area inside [size].
   ui.Picture toPicture(
     double size, {
     Color? backgroundColor,
@@ -1178,17 +1184,32 @@ class QrPainter extends CustomPainter {
     TextDirection textDirection = TextDirection.ltr,
     double pixelRatio = 1.0,
   }) {
-    assert(size > 0, 'size must be greater than 0');
-    assert(pixelRatio > 0, 'pixelRatio must be greater than 0');
+    if (!size.isFinite || size <= 0) {
+      throw ArgumentError.value(
+        size,
+        'size',
+        'must be a positive finite number',
+      );
+    }
+    if (!pixelRatio.isFinite || pixelRatio <= 0) {
+      throw ArgumentError.value(
+        pixelRatio,
+        'pixelRatio',
+        'must be a positive finite number',
+      );
+    }
     final hasPadding = !identical(padding, EdgeInsets.zero);
     final resolvedPadding =
         hasPadding ? padding.resolve(textDirection) : EdgeInsets.zero;
     final paintWidth = size - resolvedPadding.horizontal;
     final paintHeight = size - resolvedPadding.vertical;
-    assert(
-      paintWidth > 0 && paintHeight > 0,
-      'size must be larger than the horizontal and vertical padding',
-    );
+    if (paintWidth <= 0 || paintHeight <= 0) {
+      throw ArgumentError.value(
+        padding,
+        'padding',
+        'size ($size) must be larger than the horizontal and vertical padding',
+      );
+    }
 
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
@@ -1223,7 +1244,11 @@ class QrPainter extends CustomPainter {
   /// The resulting image dimensions are `size * pixelRatio` (rounded to the
   /// nearest integer when [pixelRatio] is not `1.0`). Respects all configured
   /// styles including gradients, [emptyColor], embedded logo,
-  /// [backgroundColor], and [padding]. The caller is responsible for calling
+  /// [backgroundColor], and [padding]. Export [padding] **adds to**
+  /// [QrPainter.padding] when both are non-zero.
+  ///
+  /// Throws an [ArgumentError] if [size], [pixelRatio], or [padding] is
+  /// invalid (see [toPicture]). The caller is responsible for calling
   /// [ui.Image.dispose] on the returned image when done.
   Future<ui.Image> toImage(
     double size, {
@@ -1252,7 +1277,12 @@ class QrPainter extends CustomPainter {
   /// [format] (defaults to [ui.ImageByteFormat.png]).
   ///
   /// Respects all configured styles including gradients, [emptyColor], embedded
-  /// logo, [backgroundColor], [padding], and [pixelRatio].
+  /// logo, [backgroundColor], [padding] (which **adds to**
+  /// [QrPainter.padding]), and [pixelRatio].
+  ///
+  /// Throws an [ArgumentError] if [size], [pixelRatio], or [padding] is
+  /// invalid. Returns `null` only if [ui.Image.toByteData] fails to encode the
+  /// image.
   Future<ByteData?> toImageData(
     double size, {
     ui.ImageByteFormat format = ui.ImageByteFormat.png,
@@ -1278,7 +1308,12 @@ class QrPainter extends CustomPainter {
   /// Returns the rendered QR code encoded as PNG bytes ([Uint8List]).
   ///
   /// Respects all configured styles including gradients, [emptyColor], embedded
-  /// logo, [backgroundColor], [padding], and [pixelRatio].
+  /// logo, [backgroundColor], [padding] (which **adds to**
+  /// [QrPainter.padding]), and [pixelRatio].
+  ///
+  /// Throws an [ArgumentError] if [size], [pixelRatio], or [padding] is
+  /// invalid. Returns `null` only if PNG encoding in [ui.Image.toByteData]
+  /// returns `null`.
   Future<Uint8List?> toPngBytes(
     double size, {
     Color? backgroundColor,

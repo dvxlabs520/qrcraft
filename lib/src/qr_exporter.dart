@@ -9,6 +9,9 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
+
+import 'errors.dart';
+import 'input_too_long_exception.dart';
 import 'qr_code.dart';
 import 'qr_error_correct_level.dart';
 import 'qr_painter.dart';
@@ -30,6 +33,16 @@ class QrExporter {
   /// Provide either [data] or a pre-built [qr] code (not both). For embedded
   /// logos, provide either a pre-decoded [embeddedImage] or an
   /// [embeddedImageProvider] (not both).
+  ///
+  /// Errors:
+  /// - Throws [ArgumentError] if neither or both of [data]/[qr] are provided,
+  ///   if both [embeddedImage] and [embeddedImageProvider] are provided, or if
+  ///   [size], [pixelRatio], or [padding] is invalid.
+  /// - Throws [QrUnsupportedVersionException] if [version] is unsupported when
+  ///   encoding [data].
+  /// - Throws [InputTooLongException] if [data] or [qr] exceeds the capacity of
+  ///   the selected version and [errorCorrectionLevel].
+  /// - Propagates any image loading error from [embeddedImageProvider].
   ///
   /// The caller is responsible for calling [ui.Image.dispose] on the returned
   /// image when done.
@@ -56,14 +69,40 @@ class QrExporter {
     @Deprecated('use colors in eyeStyle and dataModuleStyle instead')
     Color color = const Color(0xff000000),
   }) async {
-    assert(
-      (data != null) ^ (qr != null),
-      'Provide either data or qr, not both',
-    );
-    assert(
-      embeddedImage == null || embeddedImageProvider == null,
-      'Provide either embeddedImage or embeddedImageProvider, not both',
-    );
+    if ((data == null) == (qr == null)) {
+      throw ArgumentError('Provide either data or qr, not both.');
+    }
+    if (embeddedImage != null && embeddedImageProvider != null) {
+      throw ArgumentError(
+        'Provide either embeddedImage or embeddedImageProvider, not both.',
+      );
+    }
+    if (!size.isFinite || size <= 0) {
+      throw ArgumentError.value(
+        size,
+        'size',
+        'must be a positive finite number',
+      );
+    }
+    if (!pixelRatio.isFinite || pixelRatio <= 0) {
+      throw ArgumentError.value(
+        pixelRatio,
+        'pixelRatio',
+        'must be a positive finite number',
+      );
+    }
+    final resolvedPadding = padding.resolve(textDirection);
+    if (size - resolvedPadding.horizontal <= 0 ||
+        size - resolvedPadding.vertical <= 0) {
+      throw ArgumentError.value(
+        padding,
+        'padding',
+        'size ($size) must be larger than the horizontal and vertical padding',
+      );
+    }
+    if (qr == null && !QrVersions.isSupportedVersion(version)) {
+      throw QrUnsupportedVersionException(version);
+    }
 
     ImageInfo? resolvedInfo;
     if (embeddedImageProvider != null) {
@@ -124,6 +163,9 @@ class QrExporter {
 
   /// Renders a QR code to [ByteData] in the requested [format] (defaults to
   /// [ui.ImageByteFormat.png]).
+  ///
+  /// Propagates the same validation, argument, and image-loading errors as
+  /// [toImage]. Returns `null` only if [ui.Image.toByteData] returns `null`.
   static Future<ByteData?> toImageData({
     required double size,
     String? data,
@@ -179,6 +221,10 @@ class QrExporter {
   }
 
   /// Renders a QR code directly to PNG bytes ([Uint8List]).
+  ///
+  /// Propagates the same validation, argument, and image-loading errors as
+  /// [toImage]. Returns `null` only if PNG encoding in [ui.Image.toByteData]
+  /// returns `null`.
   static Future<Uint8List?> toPngBytes({
     required double size,
     String? data,
