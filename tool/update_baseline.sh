@@ -14,7 +14,7 @@ trap 'rm -rf "$work"' EXIT
 
 git -C "$root" archive "$base_ref" | tar -x -C "$work"
 mkdir -p "$work/test/differential" "$work/test/support" "$work/test/.images"
-cp "$root/test/.images/logo_yakka.png" "$work/test/.images/"
+cp "$root/test/.images/logo.png" "$work/test/.images/"
 cp "$root/test/support/render.dart" "$work/test/support/"
 sed "s#package:qrcraft/qrcraft.dart#package:qr_flutter/qr_flutter.dart#" \
   "$root/test/differential/scenarios.dart" > "$work/test/differential/scenarios.dart"

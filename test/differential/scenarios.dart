@@ -9,7 +9,7 @@ import 'package:flutter/widgets.dart';
 import 'package:qrcraft/qrcraft.dart';
 
 /// The logo used by the scenarios that embed an image.
-const String logoPath = 'test/.images/logo_yakka.png';
+const String logoPath = 'test/.images/logo.png';
 
 /// One input to render with the original package and with qrcraft.
 class Scenario {

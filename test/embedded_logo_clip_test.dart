@@ -190,7 +190,7 @@ void main() {
     testWidgets(
       'renders golden for circular clipped logo with clean cutout',
       (tester) async {
-        const logoPath = 'test/.images/logo_yakka.png';
+        const logoPath = 'test/.images/logo.png';
         await _pumpWithLogo(
           tester,
           Directionality(
@@ -226,7 +226,7 @@ void main() {
     testWidgets(
       'renders golden for rounded-square clipped logo with cutout',
       (tester) async {
-        const logoPath = 'test/.images/logo_yakka.png';
+        const logoPath = 'test/.images/logo.png';
         await _pumpWithLogo(
           tester,
           Directionality(
