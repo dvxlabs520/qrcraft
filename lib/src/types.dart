@@ -7,6 +7,7 @@
 import 'package:flutter/widgets.dart';
 import 'dart:ui';
 
+import 'shapes.dart';
 
 /// Represents a specific element / part of a QR code. This is used to isolate
 /// the different parts so that we can style and modify specific parts
@@ -78,6 +79,7 @@ class QrEyeStyle {
     this.eyeShape = QrEyeShape.square,
     this.color,
     this.borderRadius = 0,
+    this.painter,
   });
 
   /// Eye shape.
@@ -89,13 +91,21 @@ class QrEyeStyle {
   /// Border radius
   final double borderRadius;
 
+  /// Draws the eyes with this painter. When it is set it replaces [eyeShape]
+  /// and [borderRadius], so use it to get any other shape.
+  final QrEyePainter? painter;
+
   @override
-  int get hashCode => eyeShape.hashCode ^ color.hashCode;
+  int get hashCode =>
+      Object.hash(eyeShape, color, borderRadius, painter);
 
   @override
   bool operator ==(Object other) {
     if (other is QrEyeStyle) {
-      return eyeShape == other.eyeShape && color == other.color;
+      return eyeShape == other.eyeShape &&
+          color == other.color &&
+          borderRadius == other.borderRadius &&
+          painter == other.painter;
     }
     return false;
   }
@@ -111,6 +121,7 @@ class QrDataModuleStyle {
     this.borderRadius = 0,
     this.roundedOutsideCorners = false,
     double? outsideBorderRadius,
+    this.painter,
   }) : _outsideBorderRadius = outsideBorderRadius;
 
   /// Data module shape.
@@ -121,6 +132,11 @@ class QrDataModuleStyle {
 
   /// Border radius
   final double borderRadius;
+
+  /// Draws every data module with this painter. When it is set it replaces
+  /// [dataModuleShape], [borderRadius] and the rounded outside corners, so use
+  /// it to get any other shape.
+  final QrDataModulePainter? painter;
 
   /// Only [QrDataModuleShape.square]
   /// true for rounded outside corners
@@ -143,12 +159,24 @@ class QrDataModuleStyle {
   }
 
   @override
-  int get hashCode => dataModuleShape.hashCode ^ color.hashCode;
+  int get hashCode => Object.hash(
+        dataModuleShape,
+        color,
+        borderRadius,
+        roundedOutsideCorners,
+        _outsideBorderRadius,
+        painter,
+      );
 
   @override
   bool operator ==(Object other) {
     if (other is QrDataModuleStyle) {
-      return dataModuleShape == other.dataModuleShape && color == other.color;
+      return dataModuleShape == other.dataModuleShape &&
+          color == other.color &&
+          borderRadius == other.borderRadius &&
+          roundedOutsideCorners == other.roundedOutsideCorners &&
+          _outsideBorderRadius == other._outsideBorderRadius &&
+          painter == other.painter;
     }
     return false;
   }
@@ -196,12 +224,26 @@ class QrEmbeddedImageStyle {
   bool get hasDefinedSize => size != null && size!.longestSide > 0;
 
   @override
-  int get hashCode => size.hashCode ^ color.hashCode;
+  int get hashCode => Object.hash(
+        size,
+        color,
+        safeArea,
+        safeAreaMultiplier,
+        embeddedImageShape,
+        shapeColor,
+        borderRadius,
+      );
 
   @override
   bool operator ==(Object other) {
     if (other is QrEmbeddedImageStyle) {
-      return size == other.size && color == other.color;
+      return size == other.size &&
+          color == other.color &&
+          safeArea == other.safeArea &&
+          safeAreaMultiplier == other.safeAreaMultiplier &&
+          embeddedImageShape == other.embeddedImageShape &&
+          shapeColor == other.shapeColor &&
+          borderRadius == other.borderRadius;
     }
     return false;
   }

@@ -23,5 +23,6 @@ export 'src/qr_code.dart' show QrCode, QrImage;
 export 'src/qr_error_correct_level.dart' show QrErrorCorrectLevel;
 export 'src/qr_painter.dart';
 export 'src/qr_versions.dart';
+export 'src/shapes.dart';
 export 'src/types.dart';
 export 'src/validator.dart';

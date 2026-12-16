@@ -5,16 +5,17 @@
  */
 
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 
 import 'errors.dart';
-import 'paint_cache.dart';
 import 'qr_code.dart';
 import 'qr_error_correct_level.dart';
 import 'qr_versions.dart';
+import 'shapes.dart';
 import 'types.dart';
 import 'validator.dart';
 
@@ -45,11 +46,14 @@ class QrPainter extends CustomPainter {
     this.eyeStyle = const QrEyeStyle(),
     this.dataModuleStyle = const QrDataModuleStyle(),
     this.gradient,
-  }) : assert(
-        QrVersions.isSupportedVersion(version),
-        'QR code version $version is not supported',
-        ) {
-    _init(data);
+    this.padding = 0,
+    this.backgroundColor,
+  })  : assert(
+          QrVersions.isSupportedVersion(version),
+          'QR code version $version is not supported',
+        ),
+        assert(padding >= 0, 'The padding cannot be negative'),
+        _qr = _validatedQr(data, version, errorCorrectionLevel) {
   }
 
   /// Create a new QrPainter with a pre-validated/created [QrCode] object. This
@@ -69,11 +73,12 @@ class QrPainter extends CustomPainter {
     this.eyeStyle = const QrEyeStyle(),
     this.dataModuleStyle = const QrDataModuleStyle(),
     this.gradient,
-  })  : _qr = qr,
+    this.padding = 0,
+    this.backgroundColor,
+  })  : assert(padding >= 0, 'The padding cannot be negative'),
+        _qr = qr,
         version = qr.typeNumber,
         errorCorrectionLevel = qr.errorCorrectLevel {
-    _calcVersion = version;
-    _initPaints();
   }
 
   /// The QR code version.
@@ -110,23 +115,41 @@ class QrPainter extends CustomPainter {
   /// Styling option for QR data module.
   final QrDataModuleStyle dataModuleStyle;
 
-  /// The base QR code data
-  QrCode? _qr;
+  /// The margin, in logical pixels, that is left empty around the code on every
+  /// side. The code is made smaller to leave this room, so the painter never
+  /// paints outside of the area it is given.
+  final double padding;
+
+  /// The color that fills the whole area of the painter (including the
+  /// [padding]) before the code is painted. When it is `null` (the default)
+  /// nothing is painted behind the code and the area stays transparent.
+  ///
+  /// This is the way to give a background to a code that is not shown inside a
+  /// widget, for example the one made by [toImage] or [toImageData], or by
+  /// [QrPainter.withQr].
+  final Color? backgroundColor;
+
+  /// The base QR code data. It is set when the painter is created, so it is
+  /// never `null`.
+  final QrCode _qr;
 
   /// QR Image renderer
-  late QrImage _qrImage;
+  late final QrImage _qrImage = QrImage(_qr);
 
   /// This is the version (after calculating) that we will use if the user has
   /// requested the 'auto' version.
-  late final int _calcVersion;
+  int get _calcVersion => _qr.typeNumber;
 
   /// The size of the 'gap' between the pixels
   final double _gapSize = 0.25;
 
-  /// Cache for all of the [Paint] objects.
-  final PaintCache _paintCache = PaintCache();
+  /// The paint of the dark data modules.
+  final Paint _pixelPaint = Paint()..style = PaintingStyle.fill;
 
-  void _init(String data) {
+  /// The paint of the light data modules.
+  final Paint _emptyPixelPaint = Paint()..style = PaintingStyle.fill;
+
+  static QrCode _validatedQr(String data, int version, int level) {
     if (!QrVersions.isSupportedVersion(version)) {
       throw QrUnsupportedVersionException(version);
     }
@@ -134,50 +157,14 @@ class QrPainter extends CustomPainter {
     final validationResult = QrValidator.validate(
       data: data,
       version: version,
-      errorCorrectionLevel: errorCorrectionLevel,
+      errorCorrectionLevel: level,
     );
-    if (!validationResult.isValid) {
-      throw validationResult.error!;
+    final qrCode = validationResult.qrCode;
+    if (!validationResult.isValid || qrCode == null) {
+      throw validationResult.error ??
+          StateError('The QR code could not be created');
     }
-    _qr = validationResult.qrCode;
-    _calcVersion = _qr!.typeNumber;
-    _initPaints();
-  }
-
-  void _initPaints() {
-    // Initialize `QrImage` for rendering
-    _qrImage = QrImage(_qr!);
-    // Cache the pixel paint object. For now there is only one but we might
-    // expand it to multiple later (e.g.: different colours).
-    _paintCache.cache(
-      Paint()..style = PaintingStyle.fill,
-      QrCodeElement.codePixel,
-    );
-    // Cache the empty pixel paint object. Empty color is deprecated and will go
-    // away.
-    _paintCache.cache(
-      Paint()..style = PaintingStyle.fill,
-      QrCodeElement.codePixelEmpty,
-    );
-    // Cache the finder pattern painters. We'll keep one for each one in case
-    // we want to provide customization options later.
-    for (final position in FinderPatternPosition.values) {
-      _paintCache.cache(
-        Paint()..style = PaintingStyle.stroke,
-        QrCodeElement.finderPatternOuter,
-        position: position,
-      );
-      _paintCache.cache(
-        Paint()..style = PaintingStyle.stroke,
-        QrCodeElement.finderPatternInner,
-        position: position,
-      );
-      _paintCache.cache(
-        Paint()..style = PaintingStyle.fill,
-        QrCodeElement.finderPatternDot,
-        position: position,
-      );
-    }
+    return qrCode;
   }
 
   @override
@@ -190,9 +177,31 @@ class QrPainter extends CustomPainter {
       return;
     }
 
+    if (backgroundColor != null) {
+      canvas.drawRect(Offset.zero & size, Paint()..color = backgroundColor!);
+    }
+    if (padding > 0) {
+      final innerSize = Size(
+        math.max(0, size.width - 2 * padding),
+        math.max(0, size.height - 2 * padding),
+      );
+      if (innerSize.shortestSide == 0) {
+        return;
+      }
+      canvas.save();
+      canvas.translate(padding, padding);
+      _paintCode(canvas, innerSize);
+      canvas.restore();
+    } else {
+      _paintCode(canvas, size);
+    }
+  }
+
+  void _paintCode(Canvas canvas, Size size) {
+
     final paintMetrics = _PaintMetrics(
       containerSize: size.shortestSide,
-      moduleCount: _qr!.moduleCount,
+      moduleCount: _qr.moduleCount,
       gapSize: gapless ? 0 : _gapSize,
     );
 
@@ -288,12 +297,11 @@ class QrPainter extends CustomPainter {
 
     final gap = !gapless ? _gapSize : 0;
     // get the painters for the pixel information
-    final pixelPaint = _paintCache.firstPaint(QrCodeElement.codePixel);
-    pixelPaint!.color = _priorityColor(dataModuleStyle.color);
+    final pixelPaint = _pixelPaint;
+    pixelPaint.color = _priorityColor(dataModuleStyle.color);
 
-    final emptyPixelPaint = _paintCache
-        .firstPaint(QrCodeElement.codePixelEmpty);
-    emptyPixelPaint!.color = _qrDefaultEmptyColor;
+    final emptyPixelPaint = _emptyPixelPaint;
+    emptyPixelPaint.color = _qrDefaultEmptyColor;
 
     final borderRadius = Radius
         .circular(dataModuleStyle.borderRadius);
@@ -301,13 +309,43 @@ class QrPainter extends CustomPainter {
         .circular(dataModuleStyle.outsideBorderRadius);
     final isRoundedOutsideCorners = dataModuleStyle.roundedOutsideCorners;
 
-    for (var x = 0; x < _qr!.moduleCount; x++) {
-      for (var y = 0; y < _qr!.moduleCount; y++) {
+    for (var x = 0; x < _qr.moduleCount; x++) {
+      for (var y = 0; y < _qr.moduleCount; y++) {
         // draw the finder patterns independently
         if (_isFinderPatternPosition(x, y)) {
           continue;
         }
         final isDark = _qrImage.isDark(y, x);
+        final customPainter = dataModuleStyle.painter;
+        if (customPainter != null) {
+          if (!isDark && !customPainter.paintsLightModules) {
+            continue;
+          }
+          final rect = _createDataModuleRect(paintMetrics, x, y, gap);
+          if (embeddedImageStyle.safeArea &&
+              safeAreaRect?.overlaps(rect) == true) {
+            continue;
+          }
+          customPainter.paint(
+            canvas,
+            QrDataModuleGeometry(
+              bounds: rect,
+              row: y,
+              column: x,
+              moduleCount: _qr.moduleCount,
+              isDark: isDark,
+              color: pixelPaint.color,
+              isDarkAt: (row, column) => _isDarkOnSide(
+                column,
+                row,
+                safeAreaRect,
+                paintMetrics,
+                gap,
+              ),
+            ),
+          );
+          continue;
+        }
         final paint = isDark ? pixelPaint : emptyPixelPaint;
         if (!isDark && !isRoundedOutsideCorners) {
           continue;
@@ -444,10 +482,10 @@ class QrPainter extends CustomPainter {
     final top = paintMetrics.inset + (y * (paintMetrics.pixelSize + gap));
     var pixelHTweak = 0.0;
     var pixelVTweak = 0.0;
-    if (gapless && _hasAdjacentHorizontalPixel(x, y, _qr!.moduleCount)) {
+    if (gapless && _hasAdjacentHorizontalPixel(x, y, _qr.moduleCount)) {
       pixelHTweak = 0.5;
     }
-    if (gapless && _hasAdjacentVerticalPixel(x, y, _qr!.moduleCount)) {
+    if (gapless && _hasAdjacentVerticalPixel(x, y, _qr.moduleCount)) {
       pixelVTweak = 0.5;
     }
     return Rect.fromLTWH(
@@ -475,8 +513,8 @@ class QrPainter extends CustomPainter {
   bool _isFinderPatternPosition(int x, int y) {
     final isTopLeft = y < _finderPatternLimit && x < _finderPatternLimit;
     final isBottomLeft = y < _finderPatternLimit &&
-        (x >= _qr!.moduleCount - _finderPatternLimit);
-    final isTopRight = y >= _qr!.moduleCount - _finderPatternLimit &&
+        (x >= _qr.moduleCount - _finderPatternLimit);
+    final isTopRight = y >= _qr.moduleCount - _finderPatternLimit &&
         (x < _finderPatternLimit);
     return isTopLeft || isBottomLeft || isTopRight;
   }
@@ -486,95 +524,38 @@ class QrPainter extends CustomPainter {
     Canvas canvas,
     _PaintMetrics metrics,
   ) {
-    final totalGap = (_finderPatternLimit - 1) * metrics.gapSize;
-    final radius =
-        ((_finderPatternLimit * metrics.pixelSize) + totalGap) -
-            metrics.pixelSize;
-    final strokeAdjust = metrics.pixelSize / 2.0;
-    final edgePos =
-        (metrics.inset + metrics.innerContentSize) - (radius + strokeAdjust);
+    final eyeSize =
+        (_finderPatternLimit * metrics.pixelSize) +
+            (_finderPatternLimit - 1) * metrics.gapSize;
+    final farEdge = (metrics.inset + metrics.innerContentSize) - eyeSize;
 
-    Offset offset;
+    final Offset offset;
     if (position == FinderPatternPosition.topLeft) {
-      offset =
-          Offset(metrics.inset + strokeAdjust, metrics.inset + strokeAdjust);
+      offset = Offset(metrics.inset, metrics.inset);
     } else if (position == FinderPatternPosition.bottomLeft) {
-      offset = Offset(metrics.inset + strokeAdjust, edgePos);
+      offset = Offset(metrics.inset, farEdge);
     } else {
-      offset = Offset(edgePos, metrics.inset + strokeAdjust);
+      offset = Offset(farEdge, metrics.inset);
     }
 
-    // configure the paints
-    final outerPaint = _paintCache.firstPaint(
-      QrCodeElement.finderPatternOuter,
-      position: position,
-    )!;
     final color = _priorityColor(eyeStyle.color);
-    outerPaint.strokeWidth = metrics.pixelSize;
-    outerPaint.color = color;
-
-    final innerPaint = _paintCache
-        .firstPaint(QrCodeElement.finderPatternInner, position: position)!;
-    innerPaint.strokeWidth = metrics.pixelSize;
-    innerPaint.color = emptyColor;
-
-    final dotPaint = _paintCache.firstPaint(
-      QrCodeElement.finderPatternDot,
+    final eye = QrEyeGeometry(
       position: position,
+      bounds: Rect.fromLTWH(offset.dx, offset.dy, eyeSize, eyeSize),
+      moduleSize: metrics.pixelSize,
+      color: color,
+      gapColor: emptyColor,
     );
-    dotPaint!.color = color;
-
-    final outerRect =
-        Rect.fromLTWH(offset.dx, offset.dy, radius, radius);
-
-    final innerRadius = radius - (2 * metrics.pixelSize);
-    final innerRect = Rect.fromLTWH(
-      offset.dx + metrics.pixelSize,
-      offset.dy + metrics.pixelSize,
-      innerRadius,
-      innerRadius,
-    );
-
-    final gap = metrics.pixelSize * 2;
-    final dotSize = radius - gap - (2 * strokeAdjust);
-    final dotRect = Rect.fromLTWH(
-      offset.dx + metrics.pixelSize + strokeAdjust,
-      offset.dy + metrics.pixelSize + strokeAdjust,
-      dotSize,
-      dotSize,
-    );
-
-    switch(eyeStyle.eyeShape) {
-      case QrEyeShape.square:
-        if(eyeStyle.borderRadius > 0) {
-          final roundedOuterStrokeRect = RRect.fromRectAndRadius(
-              outerRect, Radius.circular(eyeStyle.borderRadius));
-          canvas.drawRRect(roundedOuterStrokeRect, outerPaint);
-          canvas.drawRect(innerRect, innerPaint);
-          final roundedDotStrokeRect = RRect.fromRectAndRadius(
-              dotRect, Radius.circular(eyeStyle.borderRadius / 2));
-          canvas.drawRRect(roundedDotStrokeRect, dotPaint);
-        } else {
-          canvas.drawRect(outerRect, outerPaint);
-          canvas.drawRect(innerRect, innerPaint);
-          canvas.drawRect(dotRect, dotPaint);
-        }
-        break;
-      default:
-        final roundedOuterStrokeRect =
-        RRect.fromRectAndRadius(outerRect, Radius.circular(radius));
-        canvas.drawRRect(roundedOuterStrokeRect, outerPaint);
-
-        final roundedInnerStrokeRect =
-        RRect.fromRectAndRadius(outerRect, Radius.circular(innerRadius));
-        canvas.drawRRect(roundedInnerStrokeRect, innerPaint);
-
-        final roundedDotStrokeRect =
-        RRect.fromRectAndRadius(dotRect, Radius.circular(dotSize));
-        canvas.drawRRect(roundedDotStrokeRect, dotPaint);
-        break;
-    }
+    _eyePainter.paint(canvas, eye);
   }
+
+  QrEyePainter get _eyePainter =>
+      eyeStyle.painter ??
+      switch (eyeStyle.eyeShape) {
+        QrEyeShape.square =>
+          QrSquareEyePainter(borderRadius: eyeStyle.borderRadius),
+        QrEyeShape.circle => const QrCircleEyePainter(),
+      };
 
   bool _hasOneNonZeroSide(Size size) => size.longestSide > 0;
 
@@ -631,6 +612,11 @@ class QrPainter extends CustomPainter {
       return errorCorrectionLevel != oldPainter.errorCorrectionLevel ||
           _calcVersion != oldPainter._calcVersion ||
           _qr != oldPainter._qr ||
+          color != oldPainter.color ||
+          emptyColor != oldPainter.emptyColor ||
+          gradient != oldPainter.gradient ||
+          padding != oldPainter.padding ||
+          backgroundColor != oldPainter.backgroundColor ||
           gapless != oldPainter.gapless ||
           embeddedImage != oldPainter.embeddedImage ||
           embeddedImageStyle != oldPainter.embeddedImageStyle ||
@@ -688,7 +674,9 @@ class _PaintMetrics {
   void _calculateMetrics() {
     final gapTotal = (moduleCount - 1) * gapSize;
     final pixelSize = (containerSize - gapTotal) / moduleCount;
-    _pixelSize = (pixelSize * 2).roundToDouble() / 2;
+    // The module size is not rounded: a rounded size can make the code bigger
+    // than its container, which cuts the edges (and the eyes) of the code.
+    _pixelSize = pixelSize;
     _innerContentSize = (_pixelSize * moduleCount) + gapTotal;
     _inset = (containerSize - _innerContentSize) / 2;
   }
