@@ -773,16 +773,7 @@ class QrPainter extends CustomPainter {
     innerPaint.strokeWidth = metrics.pixelSize;
     innerPaint.color = emptyColor;
 
-    final dotPaint = _paintCache.firstPaint(
-      QrCodeElement.finderPatternDot,
-      position: position,
-    )!;
-    dotPaint
-      ..shader = eyeShader
-      ..color = eyeColor;
-
-    final outerRect =
-        Rect.fromLTWH(offset.dx, offset.dy, radius, radius);
+    final outerRect = Rect.fromLTWH(offset.dx, offset.dy, radius, radius);
 
     final innerRadius = radius - (2 * metrics.pixelSize);
     final innerRect = Rect.fromLTWH(
@@ -801,33 +792,70 @@ class QrPainter extends CustomPainter {
       dotSize,
     );
 
-    switch(eyeStyle.eyeShape) {
+    final dotPaint = _paintCache.firstPaint(
+      QrCodeElement.finderPatternDot,
+      position: position,
+    )!;
+    final eyeballStyle = eyeStyle.eyeballStyle;
+    final ui.Shader? dotShader;
+    final Color dotColor;
+    if (eyeballStyle?.gradient != null) {
+      dotShader = eyeballStyle!.gradient!.createShader(dotRect);
+      dotColor = _qrDefaultColor;
+    } else if (eyeballStyle?.color != null) {
+      dotShader = null;
+      dotColor = eyeballStyle!.color!;
+    } else {
+      dotShader = eyeShader;
+      dotColor = eyeColor;
+    }
+    dotPaint
+      ..shader = dotShader
+      ..color = dotColor;
+
+    switch (eyeStyle.eyeShape) {
       case QrEyeShape.square:
-        if(eyeStyle.borderRadius > 0) {
+        if (eyeStyle.borderRadius > 0) {
           final roundedOuterStrokeRect = RRect.fromRectAndRadius(
-              outerRect, Radius.circular(eyeStyle.borderRadius));
+            outerRect,
+            Radius.circular(eyeStyle.borderRadius),
+          );
           canvas.drawRRect(roundedOuterStrokeRect, outerPaint);
           canvas.drawRect(innerRect, innerPaint);
-          final roundedDotStrokeRect = RRect.fromRectAndRadius(
-              dotRect, Radius.circular(eyeStyle.borderRadius / 2));
-          canvas.drawRRect(roundedDotStrokeRect, dotPaint);
         } else {
           canvas.drawRect(outerRect, outerPaint);
           canvas.drawRect(innerRect, innerPaint);
-          canvas.drawRect(dotRect, dotPaint);
         }
         break;
-      default:
+      case QrEyeShape.circle:
         final roundedOuterStrokeRect =
-        RRect.fromRectAndRadius(outerRect, Radius.circular(radius));
+            RRect.fromRectAndRadius(outerRect, Radius.circular(radius));
         canvas.drawRRect(roundedOuterStrokeRect, outerPaint);
 
         final roundedInnerStrokeRect =
             RRect.fromRectAndRadius(innerRect, Radius.circular(innerRadius));
         canvas.drawRRect(roundedInnerStrokeRect, innerPaint);
+        break;
+    }
 
+    final effectiveDotShape = eyeballStyle?.shape ?? eyeStyle.eyeShape;
+    switch (effectiveDotShape) {
+      case QrEyeShape.square:
+        final effectiveDotRadius =
+            eyeballStyle?.borderRadius ?? (eyeStyle.borderRadius / 2);
+        if (effectiveDotRadius > 0) {
+          final roundedDotStrokeRect = RRect.fromRectAndRadius(
+            dotRect,
+            Radius.circular(effectiveDotRadius),
+          );
+          canvas.drawRRect(roundedDotStrokeRect, dotPaint);
+        } else {
+          canvas.drawRect(dotRect, dotPaint);
+        }
+        break;
+      case QrEyeShape.circle:
         final roundedDotStrokeRect =
-        RRect.fromRectAndRadius(dotRect, Radius.circular(dotSize));
+            RRect.fromRectAndRadius(dotRect, Radius.circular(dotSize));
         canvas.drawRRect(roundedDotStrokeRect, dotPaint);
         break;
     }

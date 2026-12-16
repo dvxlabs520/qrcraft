@@ -69,6 +69,56 @@ enum EmbeddedImageShape {
   circle,
 }
 
+/// Styling options for the inner dot ("eyeball") of a finder pattern eye,
+/// independent of the outer eye frame.
+@immutable
+class QrEyeballStyle {
+  /// Create a new set of styling options for finder pattern eyeballs.
+  const QrEyeballStyle({
+    this.shape,
+    this.color,
+    this.gradient,
+    this.borderRadius,
+  });
+
+  /// Shape of the eyeball. When `null`, inherits [QrEyeStyle.eyeShape].
+  final QrEyeShape? shape;
+
+  /// Color of the eyeball.
+  ///
+  /// When provided without [gradient], overrides [QrEyeStyle.color],
+  /// [QrEyeStyle.gradient], and any global QR gradient for the eyeball.
+  final Color? color;
+
+  /// Optional gradient applied to the eyeball, mapped to each eyeball's bounds.
+  ///
+  /// When `null` and [color] is also `null`, inherits [QrEyeStyle.gradient] or
+  /// the global QR gradient.
+  final Gradient? gradient;
+
+  /// Corner radius used when [shape] resolves to [QrEyeShape.square].
+  ///
+  /// When `null`, inherits half of [QrEyeStyle.borderRadius].
+  final double? borderRadius;
+
+  @override
+  int get hashCode => Object.hash(shape, color, gradient, borderRadius);
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) {
+      return true;
+    }
+    if (other is QrEyeballStyle) {
+      return shape == other.shape &&
+          color == other.color &&
+          gradient == other.gradient &&
+          borderRadius == other.borderRadius;
+    }
+    return false;
+  }
+}
+
 /// Styling options for finder pattern eye.
 @immutable
 class QrEyeStyle {
@@ -78,6 +128,7 @@ class QrEyeStyle {
     this.color,
     this.borderRadius = 0,
     this.gradient,
+    this.eyeballStyle,
   });
 
   /// Eye shape.
@@ -95,8 +146,18 @@ class QrEyeStyle {
   /// and is mapped to each eye's bounding box.
   final Gradient? gradient;
 
+  /// Optional styling overrides for the inner eyeball dot of each finder
+  /// pattern eye, independent of the outer frame.
+  final QrEyeballStyle? eyeballStyle;
+
   @override
-  int get hashCode => Object.hash(eyeShape, color, borderRadius, gradient);
+  int get hashCode => Object.hash(
+        eyeShape,
+        color,
+        borderRadius,
+        gradient,
+        eyeballStyle,
+      );
 
   @override
   bool operator ==(Object other) {
@@ -107,7 +168,8 @@ class QrEyeStyle {
       return eyeShape == other.eyeShape &&
           color == other.color &&
           borderRadius == other.borderRadius &&
-          gradient == other.gradient;
+          gradient == other.gradient &&
+          eyeballStyle == other.eyeballStyle;
     }
     return false;
   }
