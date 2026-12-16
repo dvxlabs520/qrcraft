@@ -135,9 +135,9 @@ class QrDataModuleStyle {
   /// Get border radius for outside corners
   double get outsideBorderRadius {
     if(roundedOutsideCorners) {
-      return _outsideBorderRadius != null
-          && _outsideBorderRadius! < borderRadius
-          ? _outsideBorderRadius! : borderRadius;
+      final outside = _outsideBorderRadius;
+      return outside != null && outside < borderRadius
+          ? outside : borderRadius;
     }
     return 0;
   }

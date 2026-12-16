@@ -7,12 +7,13 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
-import 'package:qr/qr.dart';
 
 import 'errors.dart';
 import 'paint_cache.dart';
+import 'qr_code.dart';
+import 'qr_error_correct_level.dart';
 import 'qr_versions.dart';
 import 'types.dart';
 import 'validator.dart';

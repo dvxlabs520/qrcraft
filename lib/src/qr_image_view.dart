@@ -7,9 +7,10 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
-import 'package:qr/qr.dart';
+import 'package:flutter/widgets.dart';
 
+import 'qr_code.dart';
+import 'qr_error_correct_level.dart';
 import 'qr_painter.dart';
 import 'qr_versions.dart';
 import 'types.dart';
@@ -24,9 +25,9 @@ class QrImageView extends StatefulWidget {
     super.key,
     this.size,
     this.padding = const EdgeInsets.all(10.0),
-    this.backgroundColor = Colors.transparent,
+    this.backgroundColor = const Color(0x00000000),
     @Deprecated('use colors in eyeStyle and dataModuleStyle instead')
-    this.foregroundColor = Colors.black,
+    this.foregroundColor = const Color(0xFF000000),
     this.version = QrVersions.auto,
     this.errorCorrectionLevel = QrErrorCorrectLevel.L,
     this.errorStateBuilder,
@@ -57,9 +58,9 @@ class QrImageView extends StatefulWidget {
     super.key,
     this.size,
     this.padding = const EdgeInsets.all(10.0),
-    this.backgroundColor = Colors.transparent,
+    this.backgroundColor = const Color(0x00000000),
     @Deprecated('use colors in eyeStyle and dataModuleStyle instead')
-    this.foregroundColor = Colors.black,
+    this.foregroundColor = const Color(0xFF000000),
     this.version = QrVersions.auto,
     this.errorCorrectionLevel = QrErrorCorrectLevel.L,
     this.errorStateBuilder,
@@ -70,11 +71,11 @@ class QrImageView extends StatefulWidget {
     this.semanticsLabel = 'qr code',
     this.eyeStyle = const QrEyeStyle(
       eyeShape: QrEyeShape.square,
-      color: Colors.black,
+      color: Color(0xFF000000),
     ),
     this.dataModuleStyle = const QrDataModuleStyle(
       dataModuleShape: QrDataModuleShape.square,
-      color: Colors.black,
+      color: Color(0xFF000000),
     ),
     this.embeddedImageEmitsError = false,
     this.gradient,

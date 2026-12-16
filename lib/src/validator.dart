@@ -4,8 +4,9 @@
  * See LICENSE for distribution and usage details.
  */
 
-import 'package:qr/qr.dart';
-
+import 'input_too_long_exception.dart';
+import 'qr_code.dart';
+import 'qr_error_correct_level.dart';
 import 'qr_versions.dart';
 
 /// A utility class for validating and pre-rendering QR code data.
@@ -18,11 +19,13 @@ class QrValidator {
     int version = QrVersions.auto,
     int errorCorrectionLevel = QrErrorCorrectLevel.L,
   }) {
-    late final QrCode qrCode;
     try {
+      final QrCode qrCode;
       if (version != QrVersions.auto) {
-        qrCode = QrCode(version, errorCorrectionLevel);
-        qrCode.addData(data);
+        qrCode = QrCode(version, errorCorrectionLevel)..addData(data);
+        // Check now that the data fits, instead of failing later while
+        // painting (upstream issues #213 and #229).
+        buildQr4Code(qrCode);
       } else {
         qrCode = QrCode.fromData(
           data: data,
